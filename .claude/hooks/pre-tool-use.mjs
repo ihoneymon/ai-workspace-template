@@ -9,8 +9,8 @@
 import { resolve, relative } from 'node:path';
 import {
   readStdin, resolveCCRoot, isInsideCC, isWriteAllowed, SECRET_PATH,
-  activeDbWriteGrant, DB_WRITE_TOOL_PREFIX, PROTECTED_CC_PATH,
-  allow, deny, passThrough,
+  activeDbWriteGrant, DB_WRITE_TOOL_PREFIX, PROTECTED_CC_PATH, CONFIRM_CC_PATH,
+  allow, deny, ask, passThrough,
 } from './config.mjs';
 
 const READ_TOOLS = new Set(['Read', 'Glob', 'Grep']);
@@ -61,6 +61,11 @@ async function main() {
       // CC 외부 경로 → pass-through (settings.allow 또는 사용자 확인으로 위임)
       if (!isInsideCC(absPath, ccRoot)) {
         passThrough();
+        return;
+      }
+      // 안전장치·CI 설정 → 매번 사용자 확인
+      if (CONFIRM_CC_PATH.test(relative(ccRoot, absPath))) {
+        ask('안전장치(훅·settings) 또는 CI 설정 파일입니다. 바뀌는 내용을 확인한 뒤 승인하세요.');
         return;
       }
       // CC 내부 허용 경로 → allow
