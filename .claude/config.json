@@ -49,10 +49,19 @@
     "install": 300000
   },
   "projectTypes": {
-    "kotlin-java": {
+    "java-gradle": {
       "detect": ["build.gradle.kts", "build.gradle"],
-      "lint": "./gradlew ktlintFormat",
-      "test": "./gradlew test"
+      "languageDetect": "src/main/kotlin 이 없고 Kotlin 플러그인(org.jetbrains.kotlin, kotlin(\"jvm\"))을 쓰지 않으면 java-gradle",
+      "lint": "./gradlew tasks --all 출력에 spotlessApply 가 있으면 ./gradlew spotlessApply, 없으면 건너뜀",
+      "test": "./gradlew test",
+      "jdk": ".java-version, .sdkmanrc, .tool-versions, build 파일의 java toolchain 순으로 요구 버전을 확인"
+    },
+    "kotlin-gradle": {
+      "detect": ["build.gradle.kts", "build.gradle"],
+      "languageDetect": "src/main/kotlin 이 있거나 Kotlin 플러그인을 쓰면 kotlin-gradle",
+      "lint": "./gradlew tasks --all 출력에 ktlintFormat 이 있으면 ./gradlew ktlintFormat, 없고 spotlessApply 가 있으면 ./gradlew spotlessApply, 둘 다 없으면 건너뜀",
+      "test": "./gradlew test",
+      "jdk": "java-gradle 과 같음"
     },
     "nodejs": {
       "detect": ["package.json"],
@@ -90,7 +99,9 @@
       ".nvmrc",
       ".node-version",
       ".npmrc",
-      ".tool-versions"
+      ".tool-versions",
+      ".java-version",
+      ".sdkmanrc"
     ]
   }
 }

@@ -67,7 +67,7 @@ tools:
 
 | 파일 | 타입 | 빌드 | 테스트 |
 |------|------|------|--------|
-| `build.gradle.kts` / `build.gradle` | Kotlin/Java (Gradle) | `./gradlew build` | `./gradlew test` |
+| `build.gradle.kts` / `build.gradle` | Java/Kotlin (Gradle) | `./gradlew build` | `./gradlew test` |
 | `package.json` | Node.js | `bun run build` 또는 `npm run build` (`which bun` → bun, 없으면 npm) | `bun test` 또는 `npm test` |
 | `pyproject.toml` / `setup.py` | Python | N/A | `pytest` |
 

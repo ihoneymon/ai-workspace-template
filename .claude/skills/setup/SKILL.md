@@ -3,7 +3,7 @@ name: setup
 argument-hint: "없음"
 description: |
   Command Center 워크스페이스 초기 세팅.
-  필수 도구 설치, GHE 인증, 프로젝트 clone을 단계별로 수행합니다.
+  필수 도구 설치, GHE 인증, 프로젝트 clone, JDK 확인을 단계별로 수행합니다.
 model: sonnet
 disable-model-invocation: true
 allowed-tools:
@@ -17,6 +17,8 @@ allowed-tools:
   - "Bash(agent-browser *)"
   - "Bash(cp *)"
   - "Bash(cat *)"
+  - "Bash(java -version)"
+  - "Bash(/usr/libexec/java_home *)"
   - Read
   - Write
   - Glob
@@ -130,6 +132,28 @@ agent-browser CLI가 설치된 후, CLI 버전과 워크스페이스에 커밋�
 3. `projects.optional`에 레포가 있으면 목록을 보여주고 clone 여부를 물어본다.
    - 2단계에서 스킵된 호스트를 사용하는 프로젝트는 목록에서 제외한다.
    - 사용자가 선택한 레포만 clone한다. 호스트 결정 로직은 동일: `project.host ?? ghe_host`
+
+### 4단계: JDK 확인 (Gradle 프로젝트가 있을 때)
+
+clone 한 프로젝트 중 `build.gradle` 또는 `build.gradle.kts` 가 있는 프로젝트가 없으면 `JDK 확인 : 건너뜀 ⏭️` 을 출력하고 넘어간다.
+
+있으면 프로젝트마다 요구 JDK 버전을 아래 순서로 찾는다. 처음 찾은 값을 쓴다.
+
+1. `.java-version`
+2. `.sdkmanrc` 의 `java=`
+3. `.tool-versions` 의 `java`
+4. 빌드 파일의 `languageVersion.set(JavaLanguageVersion.of(N))` 또는 `JavaLanguageVersion.of(N)` (Gradle toolchain)
+5. 빌드 파일의 `sourceCompatibility`
+
+그다음 설치된 JDK 와 비교한다.
+
+- `/usr/libexec/java_home -V` 로 설치된 버전 목록을, `java -version` 으로 현재 선택된 버전을 확인한다. 출력에 `Unable to locate a Java Runtime` 이 있으면 설치된 JDK 가 없는 것이다(macOS 의 `java` 는 JDK 가 없어도 존재하는 안내용 명령이라 `which java` 로는 판단할 수 없다).
+- 요구 버전이 설치돼 있으면 → `JDK {N} : 완료 ✅`
+- 없으면 → 대신 설치하지 않는다. 프로젝트마다 버전 관리 도구가 달라서다. 아래 중 하나로 설치하도록 안내하고 `JDK {N} : 설치 필요 ⚠️` 를 출력한다.
+  - Homebrew: `brew install openjdk@{N}` (keg-only 라 brew 가 안내하는 심볼릭 링크 명령까지 실행해야 `java_home` 이 찾는다)
+  - SDKMAN: `sdk install java {N}-tem` (`.sdkmanrc` 를 쓰는 프로젝트)
+- Gradle toolchain 을 쓰는 프로젝트는 Gradle 이 필요한 JDK 를 내려받을 수 있다(`org.gradle.toolchains.foojay-resolver` 플러그인을 쓸 때). 이 경우 실행용 JDK 하나만 있으면 된다고 함께 알린다.
+- `pom.xml` 만 있는 Maven 프로젝트는 지원하지 않는다. 발견하면 `{repo} : Maven 미지원 ⚠️` 만 출력한다.
 
 ### 완료
 

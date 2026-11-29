@@ -131,7 +131,8 @@ spec 스킬은 **command-center** 또는 **프로젝트 workspace** 또는 **일
 
 **프로젝트 타입 감지:**
 `CODE_ROOT`에서 빌드/설정 파일을 스캔하여 프로젝트 타입을 결정한다:
-- `build.gradle.kts` 또는 `build.gradle` → `kotlin-java`
+- `build.gradle.kts` 또는 `build.gradle` → `src/main/kotlin` 이나 Kotlin 플러그인이 있으면 `kotlin-gradle`, 아니면 `java-gradle`
+- `pom.xml` 만 있음 → `unknown` (Maven 은 지원하지 않는다)
 - `package.json` → `nodejs`
 - `pyproject.toml` 또는 `setup.py` → `python`
 - 해당 없음 → `unknown`

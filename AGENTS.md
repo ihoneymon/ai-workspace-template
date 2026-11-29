@@ -98,7 +98,7 @@ slash command(`/commit`)를 실행할 수 없는 에이전트는 아래 형식�
 ## 작업 검증
 
 - 코드 변경 후에는 해당 프로젝트의 빌드 도구와 테스트 규칙을 확인한 뒤 가능한 범위에서 검증한다.
-- Kotlin/Java 프로젝트는 `build.gradle`, `build.gradle.kts`, `gradlew`를 우선 확인한다.
+- Java/Kotlin 프로젝트는 `build.gradle`, `build.gradle.kts`, `gradlew`를 우선 확인한다. lint 는 `./gradlew tasks --all` 에 `spotlessApply`(Java) 또는 `ktlintFormat`(Kotlin)이 있을 때만 실행한다. `pom.xml` 만 있는 Maven 프로젝트는 지원하지 않으므로 빌드·테스트 명령을 사용자에게 확인한다.
 - Node.js 프로젝트는 `package.json`의 scripts와 lockfile을 확인한다. `bun.lock` 또는 `bun.lockb`가 있고 `bun`이 설치되어 있으면 `bun`을 우선 사용하고, 아니면 `npm`/`pnpm`/`yarn` 중 lockfile에 맞는 도구를 사용한다.
 - 검증이 실패하면 같은 명령을 재시도하지 말고 실패 원인을 먼저 분석한 뒤 수정한다.
 - 검증을 실행하지 못했으면 이유를 최종 응답에 명확히 적는다.

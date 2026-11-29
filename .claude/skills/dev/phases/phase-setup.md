@@ -52,7 +52,7 @@ ARGS[0]이 없으면 → 아래 자동 감지 로직 실행.
 프로젝트 루트를 결정한다: 워크스페이스 모드면 `PROJECT_ROOT = main/`, 일반 모드면 `PROJECT_ROOT = ./` (현재 디렉토리).
 
 아래 4개 작업은 서로 독립적이므로 **병렬로 실행**한다:
-1. **프로젝트 타입 감지**: `PROJECT_ROOT`에서 빌드/설정 파일을 스캔하여 타입을 결정한다 (`build.gradle.kts`, `build.gradle`, `package.json`, `pyproject.toml`, `setup.py`).
+1. **프로젝트 타입 감지**: `PROJECT_ROOT`에서 빌드/설정 파일을 스캔하여 타입을 결정한다 (`build.gradle.kts`, `build.gradle`, `package.json`, `pyproject.toml`, `setup.py`). Gradle 프로젝트는 `src/main/kotlin` 이나 Kotlin 플러그인이 있으면 `kotlin-gradle`, 아니면 `java-gradle` 이다. `pom.xml` 만 있는 Maven 프로젝트는 지원하지 않는다.
 2. **디렉토리 구조 수집**: `PROJECT_ROOT`의 최상위 2레벨 디렉토리 구조를 수집한다.
 3. **CLAUDE.md 확인**: `PROJECT_ROOT`에 CLAUDE.md가 있으면 읽어서 코딩 컨벤션을 확보한다.
 4. **도메인 컨텍스트 탐색**: 현재 레포와 매칭되는 도메인 컨텍스트를 찾는다.
@@ -125,7 +125,7 @@ ARGS[0]에서 도메인 키워드를 추출하여 `PROJECT_ROOT` 내에서 관�
 - 작업 경로: <PROJECT_ROOT>
 
 ## 프로젝트
-- 타입: <PROJECT_TYPE> (kotlin-gradle | node | python | 기타)
+- 타입: <PROJECT_TYPE> (java-gradle | kotlin-gradle | node | python | 기타)
 - 빌드/테스트 명령: (예: `./gradlew test`, `bun test`)
 
 ## 디렉토리 구조 (최상위 2레벨)
