@@ -16,6 +16,7 @@ import {
   extractChainedCommands, extractLoopBody, hasWriteOutput, extractWriteTarget,
   SAFE_COMMANDS, BUILD_TEST, GIT_WRITE, FILE_WRITE, DANGEROUS, DENY_PATTERNS,
   DANGEROUS_SHELL_CHARS, SUBSTITUTION, hasCommandSeparator, touchesSecret, fileWriteTargetsAllowed,
+  DB_WRITE_GRANT_COMMAND,
   permAllow, permPassThrough,
 } from './config.mjs';
 
@@ -32,6 +33,12 @@ function decideBash(cmd, cwd, ccRoot) {
 
   // --- 명령 치환·변수 확장 → pass-through (안에서 무엇이 실행될지 알 수 없다) ---
   if (SUBSTITUTION.test(trimmed)) {
+    permPassThrough();
+    return;
+  }
+
+  // --- DB 쓰기 승인 생성·승인 기록 조작 → pass-through ---
+  if (DB_WRITE_GRANT_COMMAND.test(trimmed)) {
     permPassThrough();
     return;
   }

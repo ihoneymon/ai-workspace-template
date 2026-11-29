@@ -41,6 +41,9 @@
       "Skill(agent-browser)",
       "Skill(cmux-browser)",
       "Skill(spec)",
+      "Skill(db)",
+
+      "mcp__db-read",
 
       "WebSearch",
       "WebFetch(domain:github.com)",
@@ -55,6 +58,10 @@
       "Read(~/.aws/**)",
       "Read(~/.gnupg/**)",
       "Read(~/.config/gh/**)",
+      "Read(~/Library/Keychains/**)",
+      "Bash(*security find-generic-password*)",
+      "Bash(*security find-internet-password*)",
+      "Bash(*security dump-keychain*)",
       "Bash(*gh pr merge*)",
       "Bash(*gh pr close*)",
       "Bash(*gh issue close*)",

@@ -6,9 +6,10 @@
  * Bash 명령 내용은 분석하지 않음 (PermissionRequest가 담당).
  */
 
-import { resolve } from 'node:path';
+import { resolve, relative } from 'node:path';
 import {
   readStdin, resolveCCRoot, isInsideCC, isWriteAllowed, SECRET_PATH,
+  activeDbWriteGrant, DB_WRITE_TOOL_PREFIX, PROTECTED_CC_PATH,
   allow, deny, passThrough,
 } from './config.mjs';
 
@@ -24,6 +25,15 @@ async function main() {
   const toolName = data?.tool_name;
   const cwd = data?.cwd || process.cwd();
   const ccRoot = resolveCCRoot(cwd);
+
+  // DB 쓰기 도구 → /db write 승인이 살아 있을 때만 통과 (통과해도 호출마다 사용자 확인은 그대로)
+  if (typeof toolName === 'string' && toolName.startsWith(DB_WRITE_TOOL_PREFIX)) {
+    if (!activeDbWriteGrant(ccRoot)) {
+      deny('DB 쓰기 승인이 없거나 만료됐습니다(유효 1시간). /db write 로 승인을 받은 뒤 다시 시도하세요.');
+    }
+    passThrough();
+    return;
+  }
 
   // 읽기 도구 → 워크스페이스 안이고 비밀 경로가 아니면 allow.
   // 그 외는 pass-through 하여 settings.deny 또는 사용자 확인에 맡긴다
@@ -44,6 +54,10 @@ async function main() {
     const filePath = data?.tool_input?.file_path;
     if (filePath) {
       const absPath = resolve(cwd, filePath);
+      // 승인 기록과 DB 래퍼 스크립트는 직접 수정할 수 없다
+      if (isInsideCC(absPath, ccRoot) && PROTECTED_CC_PATH.test(relative(ccRoot, absPath))) {
+        deny(`.claude/state/ 와 .claude/scripts/db-* 는 직접 수정할 수 없습니다. 바꿔야 하면 사용자가 직접 수정하세요.`);
+      }
       // CC 외부 경로 → pass-through (settings.allow 또는 사용자 확인으로 위임)
       if (!isInsideCC(absPath, ccRoot)) {
         passThrough();

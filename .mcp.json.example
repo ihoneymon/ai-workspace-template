@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "db-read": {
+      "command": "bash",
+      "args": [
+        ".claude/scripts/db-mcp.sh",
+        "read"
+      ]
+    },
+    "db-write": {
+      "command": "bash",
+      "args": [
+        ".claude/scripts/db-mcp.sh",
+        "write"
+      ]
+    }
+  }
+}
