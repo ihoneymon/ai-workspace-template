@@ -176,6 +176,7 @@ query($owner:String!,$repo:String!,$number:Int!){
 2. 항목마다 무엇을 바꿨는지 기록한다.
 3. 변경 diff 요약을 보여 준 뒤, `/commit` 스킬로 커밋할지 묻는다. lint·test는 `/commit`의 pre-check가 실행한다. 실패하면 원인을 분석해 보고하고, 해당 항목의 수정을 되돌릴지 묻는다.
 4. push는 열린 PR에 커밋이 추가되는 일이므로, **push 전에 "열린 PR에 후속 커밋이 올라갑니다"라고 명시하고** 확인받는다.
+5. push 전에 반영한 내용과 PR 본문을 대조한다. 어긋나면 본문 갱신안을 커밋 내용과 함께 보여 주고, push할 때 본문도 같이 고친다(`.claude/rules/git-workflow.md`의 "PR 본문 작성 원칙").
 
 ## 6. 답글 (선택)
 
