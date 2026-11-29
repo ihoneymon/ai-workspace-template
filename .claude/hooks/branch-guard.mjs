@@ -12,12 +12,13 @@
  * - 서브셸/인터프리터 내부에서의 금지 명령 (DENY_ANYWHERE)
  *
  * ask 대상 (settings.allow에 걸려도 사용자 확인):
+ * - DB 쓰기 승인 생성(db-write-grant.mjs grant)과 .claude/state/ 를 건드리는 명령
  * - 비밀 정보 경로(~/.ssh, .env, *.pem 등)를 건드리는 명령
  */
 
 import {
   readStdin, resolveExecDir, resolveCCRoot, gitExec, matchesAny, gitSubcommand, touchesSecret,
-  PROTECTED_BRANCHES, DENY_PATTERNS, DENY_ANYWHERE, deny, ask, passThrough,
+  PROTECTED_BRANCHES, DENY_PATTERNS, DENY_ANYWHERE, DB_WRITE_GRANT_COMMAND, deny, ask, passThrough,
 } from './config.mjs';
 
 /** push 대상 중 보호 브랜치가 있으면 그 이름을 돌려준다 */
@@ -90,6 +91,11 @@ async function main() {
     if (target) {
       deny(`${target}(으)로 push할 수 없습니다. 작업 브랜치를 push하고 PR을 생성하세요.`);
     }
+  }
+
+  // DB 쓰기 승인 생성·승인 기록 조작 → 사용자 확인
+  if (DB_WRITE_GRANT_COMMAND.test(command)) {
+    ask('DB 쓰기 승인(1시간)을 만들거나 승인 기록을 건드리는 명령입니다. 대상 DB 와 사유를 확인하고 승인하세요.');
   }
 
   // 비밀 정보 경로 → 사용자 확인

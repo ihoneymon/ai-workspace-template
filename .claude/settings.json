@@ -41,6 +41,9 @@
       "Skill(agent-browser)",
       "Skill(cmux-browser)",
       "Skill(spec)",
+      "Skill(db)",
+
+      "mcp__db-read",
 
       "WebSearch",
       "WebFetch(domain:github.com)",

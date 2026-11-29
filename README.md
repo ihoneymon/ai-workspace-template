@@ -133,6 +133,7 @@ ai-workspace/
 ├── CLAUDE.md              ← 프로젝트 소개 및 3계층 구조 정의
 ├── README.md              ← 지금 이 파일
 ├── .gitignore
+├── .mcp.json.example      ← DB MCP 서버(db-read, db-write) 예시. /db setup 이 .mcp.json 으로 복사
 │
 ├── .claude/
 │   ├── workspace.json     ← 팀, GitHub 호스트, 프로젝트 목록
@@ -140,6 +141,8 @@ ai-workspace/
 │   ├── config.json        ← 이슈키 패턴, 프로젝트 타입, 타임아웃
 │   ├── rules/             ← 행동 규칙 (자동 로드)
 │   ├── hooks/             ← 안전장치 (Node.js 기반)
+│   ├── mcp/db/            ← mcp-toolbox 설정 ({postgres,mysql}-{read,write}.yaml)
+│   ├── scripts/           ← 스킬이 호출하는 스크립트 (DB 쓰기 승인 등)
 │   ├── agents/            ← 서브에이전트 정의
 │   └── skills/            ← Claude slash command 및 타 에이전트용 절차 문서
 │
@@ -184,6 +187,7 @@ ai-workspace/
 | `/humanizer` | AI 글쓰기 패턴 감지 및 교정 |
 | `/agent-browser` | 브라우저 자동화 (탐색, 폼 입력, 스크린샷) |
 | `/cmux-browser` | 현재 cmux 워크스페이스의 측면 pane에서 브라우저 자동화 |
+| `/db` | DB MCP(googleapis/mcp-toolbox) 관리. 기본은 읽기 전용, `/db write <사유>` 로 승인받으면 1시간 동안 쓰기 가능 |
 
 PR 생성 시 브랜치 접두사에 따라 다음 Label을 자동으로 지정합니다.
 
@@ -253,3 +257,4 @@ Claude Code 실행 후 `/resume`을 입력하면 이전 세션 목록이 나옵�
 - **permission-handler**: Bash 명령 안전성 판단 (서브셸, 체인, `for` 루프 분석). 명령 치환·변수 확장(`$(...)`, 백틱, `$VAR`)이나 `;`·`&`·`|` 연결이 섞이면 자동 허용하지 않고 사용자에게 확인
 - **Zero Trust 권한**: 명시적 허용 목록 외 모든 도구 차단
 - **PR 머지 금지**: `gh pr merge` 명령 실행 불가 (사용자가 직접 머지)
+- **DB 쓰기 1시간 승인**: DB 는 읽기 전용 계정의 `db-read` 서버가 기본이다. `db-write` 서버의 도구는 `/db write` 로 사용자 승인을 받은 뒤 1시간 동안만 쓸 수 있고, 호출마다 다시 확인한다. 승인 기록(`.claude/state/`)은 직접 만들 수 없다

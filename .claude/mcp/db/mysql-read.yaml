@@ -1,0 +1,26 @@
+# DB 읽기 전용 MCP 서버 설정 (googleapis/mcp-toolbox)
+# .mcp.json 의 db-read 서버가 이 파일을 쓴다. 항상 켜져 있고 승인 없이 쓸 수 있다.
+# 반드시 SELECT 권한만 가진 계정(DB_RO_USER)을 쓴다. 1차 방어선은 DB 계정 권한이다.
+kind: source
+name: app-db
+type: mysql
+host: ${DB_HOST}
+port: ${DB_PORT}
+database: ${DB_NAME}
+user: ${DB_RO_USER}
+password: ${DB_RO_PASSWORD}
+queryParams:
+  # 세션 변수로 읽기 전용 트랜잭션을 기본값으로 둔다. 읽기 전용 계정과 함께 쓰는 2차 방어선이다.
+  transaction_read_only: "1"
+---
+kind: tool
+name: execute_sql
+type: mysql-execute-sql
+source: app-db
+description: 읽기 전용 계정으로 SQL 을 실행한다. 데이터 변경(INSERT/UPDATE/DELETE/DDL)은 실패한다. 변경이 필요하면 /db write 로 승인을 받는다.
+---
+kind: tool
+name: list_tables
+type: mysql-list-tables
+source: app-db
+description: 테이블과 컬럼 구조를 조회한다.
