@@ -1,0 +1,183 @@
+---
+name: pr-review
+description: PR 코드를 비판적으로 리뷰할 때 이 스킬을 사용. PR 번호나 현재 브랜치의 변경을 읽고 결함을 근거(파일:라인)와 함께 보고한다. --deep 이면 PR 범위를 분석해 sonnet 서브에이전트 리뷰 그룹을 병렬로 돌리고 결과를 검증·취합해 제안한다
+model: sonnet
+argument-hint: "[PR번호|base-branch] [--deep] [--target <경로>]"
+allowed-tools:
+  - Read
+  - Glob
+  - Grep
+  - Write
+  - Agent
+  - AskUserQuestion
+  - "Bash(git log *)"
+  - "Bash(git diff *)"
+  - "Bash(git branch *)"
+  - "Bash(git status *)"
+  - "Bash(git rev-parse *)"
+  - "Bash(git remote *)"
+  - "Bash(git -C *)"
+  - "Bash(gh pr view *)"
+  - "Bash(gh pr diff *)"
+  - "Bash(gh pr comment *)"
+  - "Bash(GH_HOST=* gh pr *)"
+  - "Bash((cd *)"
+  - "Bash(mkdir -p *)"
+  - "Bash(wc *)"
+---
+
+PR의 변경을 받아들여도 되는지 비판적으로 리뷰한다. 요약이나 칭찬이 아니라 **문제를 찾는 것**이 목적이다.
+
+Arguments:
+- ARGS[0] (optional):
+  - 숫자면 **PR 번호**. `gh pr diff`로 원격 PR을 리뷰한다.
+  - 그 외 문자열이면 **베이스 브랜치**. `git diff <base>...HEAD`로 현재 브랜치를 리뷰한다.
+  - 미지정이면 현재 브랜치에 열린 PR이 있는지 `gh pr view --json number`로 확인해 있으면 그 PR, 없으면 베이스 브랜치를 자동 감지(`main` → `master` → `develop`)해 로컬 변경을 리뷰한다.
+- `--deep` (optional): 서브에이전트 리뷰 그룹을 구성한다. **이 옵션이 없으면 서브에이전트를 절대 띄우지 않는다.**
+- `--target <경로>` (optional): 작업 디렉토리. 예: `--target projects/my-api/worktrees/PROJ-123`. 위치 무관하게 파싱한다.
+
+## 금지 사항
+
+- PR 승인·머지·종료를 하지 않는다 (`gh pr review --approve`, `gh pr merge`, `gh pr close` 금지). 판정은 **제안**일 뿐이고 수용은 사람이 결정한다.
+- 코드를 수정하지 않는다. 수정은 `/pr-feedback` 또는 사용자가 따로 요청할 때 한다.
+- PR에 코멘트를 남기는 것은 외부 게시이므로 사용자 확인 후에만 한다.
+
+## 1. 작업 디렉토리와 대상 결정
+
+1. `--target`이 있으면 그 경로를 `WORK_DIR`로 쓴다 (`test -d`로 확인, 없으면 에러 후 종료). 없으면 `git rev-parse --show-toplevel`.
+2. 이후 git 명령은 `git -C ${WORK_DIR}`, gh 명령은 `(cd ${WORK_DIR} && gh ...)`로 실행한다.
+3. origin URL의 호스트가 `github.com`이 아니면 gh 명령 앞에 `GH_HOST=<호스트>`를 붙인다.
+4. `REVIEW_DIR = ${WORK_DIR}/.dev/pr-review`, `DIFF_FILE = ${REVIEW_DIR}/diff.txt`, `PR_CONTEXT = ${REVIEW_DIR}/context.md`. 매번 `mkdir -p ${REVIEW_DIR}`를 먼저 실행한다.
+
+## 2. 변경과 맥락 수집
+
+**PR 번호 모드**
+```bash
+gh pr view <번호> --json number,title,body,baseRefName,headRefName,author,files,additions,deletions,url
+gh pr diff <번호> > ${DIFF_FILE}
+```
+- 현재 브랜치가 `headRefName`과 다르면 경고한다: "로컬 체크아웃이 PR 브랜치와 달라 호출부 확인 결과가 PR과 다를 수 있습니다." 정확한 리뷰가 필요하면 `/worktree create`로 PR 브랜치를 받은 뒤 `--target`으로 다시 실행하도록 안내하고, 사용자가 원하면 그대로 진행한다.
+
+**로컬 브랜치 모드**
+```bash
+git -C ${WORK_DIR} log <base>..HEAD --oneline -n 50
+git -C ${WORK_DIR} diff <base>...HEAD --stat
+git -C ${WORK_DIR} diff <base>...HEAD > ${DIFF_FILE}
+```
+- 미커밋 변경이 있으면 리뷰 대상에 포함되지 않는다고 알린다.
+
+**공통**: 아래를 `PR_CONTEXT`에 Write한다.
+- PR 제목·본문(또는 커밋 로그), 이슈 키
+- 변경 파일 목록과 줄 수, 아래 3절의 범위 분류 결과
+- PR 본문의 `위험도`·`책임` 섹션 값 (`.github/pull_request_template.md` 기준). 비어 있으면 그 사실도 적는다.
+- 관련 도메인: 워크스페이스라면 `ontology/index.yaml`에서 변경 파일의 레포와 연결된 도메인과 `wiki_doc`
+
+## 3. 범위 분석
+
+변경 파일을 분류한다. lockfile, 생성 파일, `.claude/config.json`의 `buildArtifactPatterns`에 해당하는 경로는 리뷰 대상에서 빼고 제외 목록에 남긴다.
+
+| 분류 | 판단 기준 (예) |
+|------|----------------|
+| 문서 | `*.md`, `wiki/`, `ontology/` |
+| 소스 | 언어 소스 파일 (`src/main`, `src/` 등) |
+| 테스트 | `src/test`, `*Test.*`, `*.spec.*`, `test_*.py` |
+| 데이터·성능 | SQL, 마이그레이션, Repository·DAO·쿼리, 배치 |
+| 보안 민감 | 인증·권한, 설정·시크릿, 외부 연동, 개인정보 필드, `.claude/hooks`·`settings.json` |
+| 인프라 | CI 워크플로, Dockerfile, 배포 설정 |
+
+규모도 기록한다: 파일 수, 추가·삭제 줄 수. **파일 50개 또는 diff 3,000줄을 넘으면** 리뷰 품질이 떨어진다고 알리고, PR 분할을 첫 번째 제안으로 올린다.
+
+## 4-A. 기본 모드 (`--deep` 없음)
+
+메인 에이전트가 직접 리뷰한다. 서브에이전트를 띄우지 않는다.
+
+1. `DIFF_FILE`을 Read한다.
+2. `.claude/agents/code-reviewer.md`의 LENS 표(correctness, design, test, performance)와 보안 관점(입력 검증, 권한 확인 누락, 시크릿 노출, 권한 밖 데이터 접근)을 체크리스트로 쓴다. 3절 분류에 해당하지 않는 관점은 건너뛴다.
+3. diff만 보고 판단하지 않는다. 바뀐 함수의 호출부와 바뀐 설정을 쓰는 곳을 Grep/Read로 확인한다.
+4. 변경 대상 레포의 `CLAUDE.md`, `.claude/rules/` 위반 여부를 본다.
+5. PR 본문이 실제 변경과 맞는지 본다 (본문에 없는 변경, 본문에 있는데 빠진 변경).
+6. 5절 형식으로 보고한다.
+
+## 4-B. 딥 모드 (`--deep`)
+
+### 리뷰 그룹 구성
+
+3절 분류로 그룹을 정한다. 모든 서브에이전트는 **`model: "sonnet"`** 으로 호출하고 읽기 전용이다.
+
+| 리뷰어 | subagent_type | 포함 조건 |
+|--------|---------------|-----------|
+| 정확성 | `code-reviewer` (LENS=correctness) | 소스 변경이 있으면 |
+| 설계·유지보수 | `code-reviewer` (LENS=design) | 항상 |
+| 보안 | `security-auditor` | 소스·보안 민감·인프라 변경이 있으면 |
+| 테스트 | `code-reviewer` (LENS=test) | 소스 변경이 있으면 |
+| 성능·데이터 | `code-reviewer` (LENS=performance) | 데이터·성능 분류 변경이 있으면 |
+| 스펙 충족 | `qa-manager` | PR 본문·이슈에 요구사항이나 수용 기준이 있거나 문서 변경이 있으면 |
+
+- diff가 3,000줄을 넘으면 정확성 리뷰어를 디렉토리 단위로 최대 3개로 나눠 각자 맡은 파일 목록을 준다.
+- 구성한 그룹(리뷰어, 맡은 범위)을 사용자에게 한 줄씩 보여 주고 바로 진행한다.
+
+### 호출
+
+읽기 전용이므로 **한 응답에서 모두 병렬로** 호출한다. 각 프롬프트에는 다음만 넣는다.
+
+```
+DIFF_FILE: <절대 경로>
+PR_CONTEXT: <절대 경로>
+CONTEXT_FILE: <PR_CONTEXT 와 같은 경로>   # qa-manager, security-auditor 가 읽는 키
+WORK_DIR: <절대 경로>
+LENS: <correctness|design|test|performance>   # code-reviewer 만
+담당 파일: <분할한 경우만>
+요청: 이 PR을 받아들여도 되는지 위 관점에서 비판적으로 리뷰하라. 모든 지적에 파일:라인, 실패 시나리오, 근거를 붙이고 CERTAIN/QUESTION으로 분류하라. diff 밖의 기존 문제는 PRE-EXISTING으로 따로 표시하라. 코드를 수정하지 마라.
+```
+
+- `security-auditor`와 `qa-manager`는 PRD·설계서 대신 `PR_CONTEXT`를 기준 문서로 쓰도록 프롬프트에 적는다.
+- 서브에이전트가 실패하거나 응답이 비면 한 번 재시도하고, 그래도 실패하면 해당 관점을 "미검토"로 보고에 남긴다.
+
+### 취합과 검증
+
+1. **정규화**: 각 결과를 `심각도(CRITICAL/HIGH/MEDIUM/NIT/PRE-EXISTING) · 확신(CERTAIN/QUESTION) · 파일:라인 · 요약 · 시나리오 · 제안`으로 맞춘다. `security-auditor`의 `[RISK]`는 내용에 따라 CRITICAL/HIGH, `[GAP]`·`[POLICY]`는 HIGH/MEDIUM, `[ASSUMPTION]`은 QUESTION으로 옮긴다.
+2. **중복 제거**: 같은 위치·같은 원인은 하나로 합치고, 지적한 리뷰어를 모두 남긴다. 여러 리뷰어가 독립적으로 지적했으면 신뢰도가 높다고 표시한다.
+3. **검증 (생략 금지)**: CRITICAL·HIGH 항목은 메인 에이전트가 해당 코드를 직접 Read해 시나리오가 실제로 성립하는지 확인한다.
+   - 성립 → 유지
+   - 반박 근거 발견 → 제외하고 "기각된 지적"에 사유와 함께 남긴다
+   - 판단 불가 → QUESTION으로 내린다
+4. **충돌**: 리뷰어끼리 의견이 다르면 양쪽 근거를 함께 보여 주고 메인 에이전트의 판단을 붙인다.
+
+## 5. 보고
+
+`${REVIEW_DIR}/report.md`에 Write하고 같은 내용을 터미널에 출력한다.
+
+```
+# PR 리뷰: <제목> (#번호 또는 브랜치)
+
+## 판정 제안: 수정 요청 | 논의 필요 | 수용 가능
+<근거 1~2문장. CRITICAL/HIGH CERTAIN 이 하나라도 있으면 '수정 요청'>
+
+## 범위
+파일 N개, +A/-D 줄 · 분류: 소스 n, 테스트 n, 문서 n ... · 제외: <목록>
+리뷰 그룹: <딥 모드에서 실행한 리뷰어와 범위, 미검토 관점>
+
+## 발견 (심각도순)
+### 1. [HIGH][CERTAIN] path/File.java:42 — 요약
+- 시나리오:
+- 근거:
+- 제안:
+- 지적: correctness, security   # 딥 모드만
+
+## 확인이 필요한 질문 (QUESTION)
+## PR 본문 점검
+위험도·책임 칸이 채워졌는지, 본문과 변경이 일치하는지
+## 기존 문제 (PRE-EXISTING)
+## 기각된 지적   # 딥 모드만, 사유 포함
+```
+
+발견이 없으면 "발견 없음"과 실제로 확인한 범위를 쓴다. 근거 없이 "문제없어 보입니다"라고 쓰지 않는다.
+
+## 6. 후속
+
+보고 후 AskUserQuestion으로 묻는다.
+
+- "PR에 요약 코멘트로 게시" — PR 번호가 있을 때만. 게시할 본문을 먼저 보여 준 뒤 `gh pr comment <번호> --body "<본문>"`. 본문 끝에 `/pr-review` 로 생성했다고 밝힌다.
+- "게시하지 않음" — 로컬 보고서 경로만 안내한다.
+
+리뷰가 PR에 쌓인 뒤 협업자·AI 리뷰를 함께 검토하고 반영하려면 `/pr-feedback`을 안내한다.
