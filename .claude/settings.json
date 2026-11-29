@@ -41,6 +41,8 @@
       "Skill(agent-browser)",
       "Skill(cmux-browser)",
       "Skill(spec)",
+      "Skill(pr-review)",
+      "Skill(pr-feedback)",
       "Skill(db)",
 
       "mcp__db-read",
@@ -63,6 +65,9 @@
       "Bash(*security find-internet-password*)",
       "Bash(*security dump-keychain*)",
       "Bash(*gh pr merge*)",
+      "Bash(*gh pr review*--approve*)",
+      "Bash(*gh pr review* -a*)",
+      "Bash(*gh api*APPROVE*)",
       "Bash(*gh pr close*)",
       "Bash(*gh issue close*)",
       "Bash(*git push --force *)",

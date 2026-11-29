@@ -140,7 +140,7 @@ ai-workspace/
 │   ├── settings.json      ← Claude Code 권한/훅 설정 (Zero Trust)
 │   ├── config.json        ← 이슈키 패턴, 프로젝트 타입, 타임아웃
 │   ├── rules/             ← 행동 규칙 (자동 로드)
-│   ├── hooks/             ← 안전장치 (Node.js 기반)
+│   ├── hooks/             ← 안전장치 (Node.js 기반). 고친 뒤 `node --test .claude/hooks/tests/` 로 확인
 │   ├── mcp/db/            ← mcp-toolbox 설정 ({postgres,mysql}-{read,write}.yaml)
 │   ├── scripts/           ← 스킬이 호출하는 스크립트 (DB 쓰기 승인, 키체인 래퍼 등)
 │   ├── agents/            ← 서브에이전트 정의
@@ -180,7 +180,9 @@ ai-workspace/
 | `/dev` | PRD → 설계 → 구현 → 리뷰 → 커밋/PR 전체 사이클 |
 | `/spec` | Jira 티켓 분석 → 구현 계획서 작성 |
 | `/commit` | 한국어 커밋 메시지로 Git 커밋 |
-| `/pull-request` | 커밋 히스토리 기반 PR 자동 생성 |
+| `/pull-request` | 커밋 히스토리 기반 PR 자동 생성 (`.github/pull_request_template.md` 양식 사용) |
+| `/pr-review` | PR 코드 비판적 리뷰. `--deep` 이면 범위에 맞춰 sonnet 서브에이전트 리뷰 그룹을 병렬 실행하고 검증·취합. 고칠 만한 발견은 수정할지 제안하고 승인한 항목만 반영 |
+| `/pr-feedback` | 협업자·AI(Copilot 등) 리뷰를 모아 타당성을 평가하고, 확인받은 항목만 반영·답글 |
 | `/worktree` | projects/ 코드 레포의 Git worktree 자동화 |
 | `/deploy` | 소스 브랜치를 배포 브랜치에 push (CI/CD 트리거) |
 | `/lens` | 코드 속 비즈니스 정책 탐지 → PO/PD 보고서 |

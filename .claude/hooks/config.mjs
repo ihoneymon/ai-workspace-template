@@ -20,11 +20,12 @@ export const WRITE_ALLOW_PATTERNS = [
   /^projects\/[^/]+\/worktrees\//,
   /^projects\/[^/]+\/[^/]+\/worktrees\//,
   // CC 워크스페이스 파일 (문서, 설정, 스킬 등)
-  /^\.claude\/(?!state\/|scripts\/db-)/, // 보호 경로(PROTECTED_CC_PATH)는 제외
+  // 보호 경로(PROTECTED_CC_PATH)와 확인 경로(CONFIRM_CC_PATH)는 제외
+  /^\.claude\/(?!state\/|scripts\/db-|hooks\/|settings(\.local)?\.json$)/,
   /^wiki\//,
   /^ontology\//,
   /^context\//,
-  /^\.github\//,
+  /^\.github\/(?!workflows\/)/,
   /^\.dev\//,
   // 세션/임시 디렉토리
   /^\.lens\//,
@@ -54,6 +55,13 @@ export const DB_WRITE_TOOL_PREFIX = 'mcp__db-write__';
  * - .claude/scripts/db-*: 키체인에서 DB 접속 정보를 읽는 래퍼. 고치면 비밀번호를 빼낼 수 있다
  */
 export const PROTECTED_CC_PATH = /^\.claude\/(state\/|scripts\/db-)/;
+
+/**
+ * 편집할 때마다 사용자 확인을 받는 경로 (CC_ROOT 기준)
+ * - .claude/hooks/, .claude/settings*.json: 안전장치 자체. 에이전트가 스스로 약하게 만들 수 없게 한다
+ * - .github/workflows/: CI 에서 실행되는 코드
+ */
+export const CONFIRM_CC_PATH = /^(\.claude\/(hooks\/|settings(\.local)?\.json$)|\.github\/workflows\/)/;
 
 /**
  * 키체인 비밀 값을 꺼내는 명령 — 에이전트에게는 항상 deny.
@@ -116,7 +124,9 @@ export const SAFE_COMMANDS = [
   /^echo\s/,
   /^gh\s+(pr|issue|run|repo)\s+(view|list|checks|diff|status|create|edit|comment)\b/,
   /^gh\s+auth\s+status\b/,
-  /^gh\s+api\s+(?!.*(-X\s+(POST|PUT|DELETE|PATCH)|--method\s+(POST|PUT|DELETE|PATCH)))/,
+  // gh api 는 값을 보내는 옵션(-f/-F/-X/--field/--raw-field/--input/--method)이 하나도 없고
+  // GraphQL 변경 요청(mutation)이 아닐 때만 읽기로 본다. 그 외는 사용자 확인으로 넘긴다
+  /^gh\s+api\s+(?![\s\S]*(\s-[a-zA-Z]*[fFX]|--(field|raw-field|input|method)\b|mutation))/,
 ];
 
 /** 빌드/테스트 */
@@ -149,7 +159,14 @@ export const FILE_WRITE = /^(mkdir|cp|mv|rm|touch|chmod|ln|rsync|tee)\b/;
 const DENY_KEYWORDS = [
   /gh\s+pr\s+(merge|close|reopen|review)/,
   /gh\s+issue\s+(close|reopen)/,
-  /gh\s+api\s+.*(-X\s+(POST|PUT|DELETE|PATCH)|--method\s+(POST|PUT|DELETE|PATCH))/,
+  // API 쓰기 메서드. 따옴표·= 로 감싸거나 다른 짧은 옵션과 붙여 써도 잡는다. 여러 줄 명령도 본다
+  /gh\s+api\s+[\s\S]*((?:^|\s)-[a-zA-Z]*X|--method)[\s='"]*(POST|PUT|DELETE|PATCH)/i,
+  // GraphQL 변경 요청 전부, 그리고 메서드를 생략해도 동작하는 머지 경로
+  /gh\s+api\s+[\s\S]*(\bmutation\b|\/merges\b|\/pulls\/[^\s/'"]+\/merge\b)/i,
+  // PR 자체(종료·수정)와 리뷰(승인)에 값을 보내는 호출. 스레드 답글(/comments/{id}/replies)은 해당하지 않는다
+  /gh\s+api\s+\S*\/pulls\/\d+(?:\/reviews(?:\/\d+(?:\/events)?)?)?['"]?(?=\s|$)[\s\S]*(\s-[a-zA-Z]*[fF]|--(field|raw-field|input)\b)/,
+  // 로컬 파일 내용을 읽어 GitHub 로 올리는 옵션
+  /gh\s+[\s\S]*(--body-file|--input\b|=@)/,
 ];
 
 /** 금지 패턴 → 단순 명령 매칭 (^ 앵커 추가). DENY_KEYWORDS에서 자동 생성 */

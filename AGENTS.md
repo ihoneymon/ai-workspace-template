@@ -92,7 +92,8 @@ slash command(`/commit`)를 실행할 수 없는 에이전트는 아래 형식�
 ## 역할별 작업 방식
 
 - 코드 리뷰는 에이전트가 직접 수행한다. 리뷰 요청을 받으면 버그, 회귀 위험, 누락된 테스트, 유지보수 리스크를 우선순위로 보고한다.
-- `qa-manager`는 코드 리뷰어가 아니라 프로젝트 품질 관리자 역할로 참고한다. 릴리스 준비도, 테스트 전략, 품질 게이트, 결함 추적, 운영 리스크를 다룬다.
+- PR 코드 리뷰를 관점별(정확성·설계·테스트·성능)로 나눠 볼 때는 `.claude/agents/code-reviewer.md`를 참고한다. `/pr-review --deep`이 이 에이전트를 관점마다 실행한다.
+- `qa-manager`는 코드 리뷰어가 아니라 프로젝트 품질 관리자 역할로 참고한다. 릴리스 준비도, 테스트 전략, 품질 게이트, 결함 추적, 운영 리스크를 다룬다. `/pr-review --deep`에서는 요구사항 충족 검토를 맡는다.
 - 요구사항/PRD는 `.claude/agents/product-owner.md`를 참고한다.
 - 기술 설계는 `.claude/agents/architect.md`를 참고한다.
 - 설계 비판은 `.claude/agents/design-critic.md`를 참고한다.
