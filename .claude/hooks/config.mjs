@@ -20,7 +20,7 @@ export const WRITE_ALLOW_PATTERNS = [
   /^projects\/[^/]+\/worktrees\//,
   /^projects\/[^/]+\/[^/]+\/worktrees\//,
   // CC 워크스페이스 파일 (문서, 설정, 스킬 등)
-  /^\.claude\/(?!state\/)/, // .claude/state/ 는 /db 스크립트 전용 (DB 쓰기 승인 기록)
+  /^\.claude\/(?!state\/|scripts\/db-)/, // 보호 경로(PROTECTED_CC_PATH)는 제외
   /^wiki\//,
   /^ontology\//,
   /^context\//,
@@ -47,6 +47,20 @@ export const DB_WRITE_TTL_MS = 60 * 60 * 1000;
 
 /** 쓰기 MCP 서버의 도구 이름 접두사 (.mcp.json 의 서버 이름 db-write) */
 export const DB_WRITE_TOOL_PREFIX = 'mcp__db-write__';
+
+/**
+ * 에이전트가 직접 수정할 수 없는 워크스페이스 경로 (CC_ROOT 기준)
+ * - .claude/state/      : DB 쓰기 승인 기록
+ * - .claude/scripts/db-*: 키체인에서 DB 접속 정보를 읽는 래퍼. 고치면 비밀번호를 빼낼 수 있다
+ */
+export const PROTECTED_CC_PATH = /^\.claude\/(state\/|scripts\/db-)/;
+
+/**
+ * 키체인 비밀 값을 꺼내는 명령 — 에이전트에게는 항상 deny.
+ * DB 래퍼(db-mcp.sh)는 MCP 서버 시작 과정에서 실행되므로 이 규칙과 무관하다.
+ */
+export const KEYCHAIN_SECRET_COMMAND =
+  /(^|[\s;|&(`'"\/])security\s+(-\S+\s+)*(find-(generic|internet)-password|dump-keychain|export)\b/;
 
 /** 승인 기록을 만들거나 건드리는 명령 — 허용 목록과 무관하게 사용자 확인을 받는다 */
 export const DB_WRITE_GRANT_COMMAND = /db-write-grant\.mjs\s+grant\b|\.claude\/state\b/;

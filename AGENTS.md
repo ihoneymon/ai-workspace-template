@@ -73,6 +73,7 @@ slash command(`/commit`)를 실행할 수 없는 에이전트는 아래 형식�
 ## DB 접근 규칙
 
 - DB 는 `.mcp.json` 의 `db-read` 서버(읽기 전용 계정)로만 조회한다.
+- DB 접속 정보는 macOS 키체인(`ai-workspace.db.<프로필>`)에 있다. 키체인 값을 조회하는 명령(`security find-generic-password` 등)을 실행하지 않고, `.claude/scripts/db-*` 를 수정하지 않는다.
 - `db-write` 서버는 쓰지 않는다. 쓰기 1시간 승인과 만료를 확인하는 훅은 Claude Code 에서만 동작하기 때문이다. 데이터 변경이 필요하면 사용자에게 Claude Code 의 `/db write` 를 쓰도록 안내한다.
 - `.claude/state/` 의 승인 기록을 만들거나 고치지 않는다.
 

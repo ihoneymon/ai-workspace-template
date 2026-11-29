@@ -9,7 +9,7 @@
 import { resolve, relative } from 'node:path';
 import {
   readStdin, resolveCCRoot, isInsideCC, isWriteAllowed, SECRET_PATH,
-  activeDbWriteGrant, DB_WRITE_GRANT_FILE, DB_WRITE_TOOL_PREFIX,
+  activeDbWriteGrant, DB_WRITE_TOOL_PREFIX, PROTECTED_CC_PATH,
   allow, deny, passThrough,
 } from './config.mjs';
 
@@ -54,9 +54,9 @@ async function main() {
     const filePath = data?.tool_input?.file_path;
     if (filePath) {
       const absPath = resolve(cwd, filePath);
-      // 승인 기록은 /db write 스크립트로만 만든다
-      if (isInsideCC(absPath, ccRoot) && relative(ccRoot, absPath).startsWith('.claude/state/')) {
-        deny(`${DB_WRITE_GRANT_FILE} 등 .claude/state/ 는 직접 수정할 수 없습니다. /db 스킬을 사용하세요.`);
+      // 승인 기록과 DB 래퍼 스크립트는 직접 수정할 수 없다
+      if (isInsideCC(absPath, ccRoot) && PROTECTED_CC_PATH.test(relative(ccRoot, absPath))) {
+        deny(`.claude/state/ 와 .claude/scripts/db-* 는 직접 수정할 수 없습니다. 바꿔야 하면 사용자가 직접 수정하세요.`);
       }
       // CC 외부 경로 → pass-through (settings.allow 또는 사용자 확인으로 위임)
       if (!isInsideCC(absPath, ccRoot)) {

@@ -133,7 +133,7 @@ ai-workspace/
 ├── CLAUDE.md              ← 프로젝트 소개 및 3계층 구조 정의
 ├── README.md              ← 지금 이 파일
 ├── .gitignore
-├── .mcp.json.example      ← DB MCP 서버(db-read, db-write) 예시. /db setup 이 .mcp.json 으로 복사
+├── .mcp.json.example      ← DB MCP 서버(db-read, db-write) 예시. /db setup 이 .mcp.json 으로 복사. 접속 정보는 macOS 키체인
 │
 ├── .claude/
 │   ├── workspace.json     ← 팀, GitHub 호스트, 프로젝트 목록
@@ -142,7 +142,7 @@ ai-workspace/
 │   ├── rules/             ← 행동 규칙 (자동 로드)
 │   ├── hooks/             ← 안전장치 (Node.js 기반)
 │   ├── mcp/db/            ← mcp-toolbox 설정 ({postgres,mysql}-{read,write}.yaml)
-│   ├── scripts/           ← 스킬이 호출하는 스크립트 (DB 쓰기 승인 등)
+│   ├── scripts/           ← 스킬이 호출하는 스크립트 (DB 쓰기 승인, 키체인 래퍼 등)
 │   ├── agents/            ← 서브에이전트 정의
 │   └── skills/            ← Claude slash command 및 타 에이전트용 절차 문서
 │
@@ -258,3 +258,4 @@ Claude Code 실행 후 `/resume`을 입력하면 이전 세션 목록이 나옵�
 - **Zero Trust 권한**: 명시적 허용 목록 외 모든 도구 차단
 - **PR 머지 금지**: `gh pr merge` 명령 실행 불가 (사용자가 직접 머지)
 - **DB 쓰기 1시간 승인**: DB 는 읽기 전용 계정의 `db-read` 서버가 기본이다. `db-write` 서버의 도구는 `/db write` 로 사용자 승인을 받은 뒤 1시간 동안만 쓸 수 있고, 호출마다 다시 확인한다. 승인 기록(`.claude/state/`)은 직접 만들 수 없다
+- **DB 접속 정보는 키체인**: host·계정·비밀번호는 macOS 키체인에 두고, 래퍼(`.claude/scripts/db-mcp.sh`)가 toolbox 프로세스에만 넘긴다. 에이전트의 키체인 조회 명령과 래퍼 수정은 차단한다

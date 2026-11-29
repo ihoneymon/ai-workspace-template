@@ -1,23 +1,17 @@
 {
   "mcpServers": {
     "db-read": {
-      "command": "toolbox",
+      "command": "bash",
       "args": [
-        "--stdio",
-        "--disable-version-check",
-        "--disable-reload",
-        "--config",
-        ".claude/mcp/db/${DB_ENGINE}-read.yaml"
+        ".claude/scripts/db-mcp.sh",
+        "read"
       ]
     },
     "db-write": {
-      "command": "toolbox",
+      "command": "bash",
       "args": [
-        "--stdio",
-        "--disable-version-check",
-        "--disable-reload",
-        "--config",
-        ".claude/mcp/db/${DB_ENGINE}-write.yaml"
+        ".claude/scripts/db-mcp.sh",
+        "write"
       ]
     }
   }

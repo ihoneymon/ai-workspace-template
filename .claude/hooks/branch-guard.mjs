@@ -18,7 +18,7 @@
 
 import {
   readStdin, resolveExecDir, resolveCCRoot, gitExec, matchesAny, gitSubcommand, touchesSecret,
-  PROTECTED_BRANCHES, DENY_PATTERNS, DENY_ANYWHERE, DB_WRITE_GRANT_COMMAND, deny, ask, passThrough,
+  PROTECTED_BRANCHES, DENY_PATTERNS, DENY_ANYWHERE, DB_WRITE_GRANT_COMMAND, KEYCHAIN_SECRET_COMMAND, deny, ask, passThrough,
 } from './config.mjs';
 
 /** push 대상 중 보호 브랜치가 있으면 그 이름을 돌려준다 */
@@ -91,6 +91,11 @@ async function main() {
     if (target) {
       deny(`${target}(으)로 push할 수 없습니다. 작업 브랜치를 push하고 PR을 생성하세요.`);
     }
+  }
+
+  // 키체인 비밀 값 조회 → 차단 (DB 비밀번호 등이 대화에 노출된다)
+  if (KEYCHAIN_SECRET_COMMAND.test(command)) {
+    deny('키체인의 비밀 값을 조회하는 명령은 실행할 수 없습니다. 등록 여부는 bash .claude/scripts/db-keychain.sh check 로 확인하세요.');
   }
 
   // DB 쓰기 승인 생성·승인 기록 조작 → 사용자 확인
