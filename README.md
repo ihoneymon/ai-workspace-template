@@ -248,8 +248,8 @@ Claude Code 실행 후 `/resume`을 입력하면 이전 세션 목록이 나옵�
 
 이 워크스페이스에는 Claude의 위험한 동작을 막는 안전장치가 내장되어 있습니다. Codex/Cursor 등은 이 훅이 자동 실행되지 않으므로 `AGENTS.md`의 안전 규칙을 직접 따릅니다:
 
-- **branch-guard**: main/master 브랜치에 직접 커밋/push 차단
-- **pre-tool-use**: 파일 쓰기 경로 기반 허용/차단
-- **permission-handler**: Bash 명령 안전성 판단 (서브셸, 체인, 루프 분석)
+- **branch-guard**: 보호 브랜치(main/master/develop)에서의 직접 commit·merge와 보호 브랜치로의 push(`HEAD:main`, `+x:main`, `:main`, `--all`/`--mirror` 포함) 차단. 비밀 정보 경로(`~/.ssh`, `.env`, 키 파일 등)를 다루는 명령은 허용 목록에 있어도 사용자 확인
+- **pre-tool-use**: 파일 쓰기 경로 기반 허용/차단. 읽기 도구는 워크스페이스 안의 비밀 정보가 아닌 경로만 자동 허용
+- **permission-handler**: Bash 명령 안전성 판단 (서브셸, 체인, `for` 루프 분석). 명령 치환·변수 확장(`$(...)`, 백틱, `$VAR`)이나 `;`·`&`·`|` 연결이 섞이면 자동 허용하지 않고 사용자에게 확인
 - **Zero Trust 권한**: 명시적 허용 목록 외 모든 도구 차단
 - **PR 머지 금지**: `gh pr merge` 명령 실행 불가 (사용자가 직접 머지)

@@ -7,15 +7,38 @@
  *
  * deny 대상:
  * - 보호 브랜치(main/master/develop)에서의 직접 commit/merge
+ * - 보호 브랜치로의 push (HEAD:main, +main, :main 삭제, --all/--mirror, 현재 브랜치가 보호 브랜치인 인자 없는 push)
  * - GitHub 수정 작업 (pr merge/close/comment, issue close/comment, api POST)
  * - 서브셸/인터프리터 내부에서의 금지 명령 (DENY_ANYWHERE)
+ *
+ * ask 대상 (settings.allow에 걸려도 사용자 확인):
+ * - 비밀 정보 경로(~/.ssh, .env, *.pem 등)를 건드리는 명령
  */
 
 import {
-  readStdin, resolveExecDir, gitExec, matchesAny,
-  PROTECTED_BRANCHES, DENY_PATTERNS, DENY_ANYWHERE, deny, passThrough,
-  stripEnvPrefix,
+  readStdin, resolveExecDir, resolveCCRoot, gitExec, matchesAny, gitSubcommand, touchesSecret,
+  PROTECTED_BRANCHES, DENY_PATTERNS, DENY_ANYWHERE, deny, ask, passThrough,
 } from './config.mjs';
+
+/** push 대상 중 보호 브랜치가 있으면 그 이름을 돌려준다 */
+function protectedPushTarget(rest, execDir) {
+  const tokens = rest.split(/\s+/).filter(Boolean);
+  if (tokens.some(t => t === '--all' || t === '--mirror')) return '모든 브랜치';
+  const positional = tokens.filter(t => !t.startsWith('-'));
+  const refspecs = positional.slice(1); // 첫 번째는 remote
+  if (refspecs.length === 0) {
+    const current = gitExec(execDir, 'symbolic-ref --short HEAD');
+    return PROTECTED_BRANCHES.test(current) ? current : null;
+  }
+  for (const spec of refspecs) {
+    const dst = (spec.includes(':') ? spec.split(':').pop() : spec)
+      .replace(/^\+/, '')
+      .replace(/^refs\/heads\//, '');
+    const name = dst === 'HEAD' ? gitExec(execDir, 'symbolic-ref --short HEAD') : dst;
+    if (PROTECTED_BRANCHES.test(name)) return name;
+  }
+  return null;
+}
 
 async function main() {
   const input = await readStdin();
@@ -27,7 +50,6 @@ async function main() {
   if (typeof command !== 'string' || !command.trim()) { passThrough(); return; }
 
   const cwd = data.cwd || process.cwd();
-  const effective = stripEnvPrefix(command.trim());
   const execDir = resolveExecDir(command.trim(), cwd);
 
   // 단순 명령: DENY_PATTERNS (^ 앵커)
@@ -40,8 +62,10 @@ async function main() {
     deny('이 작업은 허용되지 않습니다. PR 머지는 직접 수행하세요.');
   }
 
+  const git = gitSubcommand(command);
+
   // 보호 브랜치 직접 commit
-  if (/\bgit\b\s+(-C\s+\S+\s+)?commit\b/.test(effective)) {
+  if (git?.name === 'commit') {
     if (gitExec(execDir, 'remote')) {
       const branch = gitExec(execDir, 'symbolic-ref --short HEAD');
       if (PROTECTED_BRANCHES.test(branch)) {
@@ -51,13 +75,26 @@ async function main() {
   }
 
   // 보호 브랜치 직접 merge
-  if (/\bgit\b\s+(-C\s+\S+\s+)?merge\b/.test(effective)) {
+  if (git?.name === 'merge') {
     if (gitExec(execDir, 'remote')) {
       const branch = gitExec(execDir, 'symbolic-ref --short HEAD');
       if (PROTECTED_BRANCHES.test(branch)) {
         deny(`${branch} 브랜치에서 merge할 수 없습니다. PR을 생성하세요.`);
       }
     }
+  }
+
+  // 보호 브랜치로 push
+  if (git?.name === 'push') {
+    const target = protectedPushTarget(git.rest, execDir);
+    if (target) {
+      deny(`${target}(으)로 push할 수 없습니다. 작업 브랜치를 push하고 PR을 생성하세요.`);
+    }
+  }
+
+  // 비밀 정보 경로 → 사용자 확인
+  if (touchesSecret(command, cwd, resolveCCRoot(cwd))) {
+    ask('비밀 정보 경로(~/.ssh, .env, 키 파일 등)를 다루는 명령입니다. 내용이 에이전트에 노출될 수 있으니 확인하세요.');
   }
 
   passThrough();

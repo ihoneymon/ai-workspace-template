@@ -8,7 +8,7 @@
 
 import { resolve } from 'node:path';
 import {
-  readStdin, resolveCCRoot, isInsideCC, isWriteAllowed,
+  readStdin, resolveCCRoot, isInsideCC, isWriteAllowed, SECRET_PATH,
   allow, deny, passThrough,
 } from './config.mjs';
 
@@ -25,9 +25,17 @@ async function main() {
   const cwd = data?.cwd || process.cwd();
   const ccRoot = resolveCCRoot(cwd);
 
-  // 읽기 도구 → 어디서든 allow
+  // 읽기 도구 → 워크스페이스 안이고 비밀 경로가 아니면 allow.
+  // 그 외는 pass-through 하여 settings.deny 또는 사용자 확인에 맡긴다
   if (READ_TOOLS.has(toolName)) {
-    allow(`${toolName} (읽기 도구)`);
+    const toolInput = data?.tool_input ?? {};
+    const target = resolve(cwd, toolInput.file_path ?? toolInput.path ?? '.');
+    const touched = [target, toolInput.pattern, toolInput.glob].filter(Boolean).join(' ');
+    if (isInsideCC(target, ccRoot) && !SECRET_PATH.test(touched)) {
+      allow(`${toolName} (워크스페이스 내부 읽기)`);
+      return;
+    }
+    passThrough();
     return;
   }
 

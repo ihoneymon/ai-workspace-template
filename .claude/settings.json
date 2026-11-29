@@ -51,6 +51,10 @@
       "Read(//private/tmp/**)"
     ],
     "deny": [
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
+      "Read(~/.gnupg/**)",
+      "Read(~/.config/gh/**)",
       "Bash(*gh pr merge*)",
       "Bash(*gh pr close*)",
       "Bash(*gh issue close*)",
