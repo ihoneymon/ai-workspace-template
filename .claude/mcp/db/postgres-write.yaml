@@ -1,0 +1,18 @@
+# DB 쓰기 MCP 서버 설정 (googleapis/mcp-toolbox)
+# .mcp.json 의 db-write 서버가 이 파일을 쓴다.
+# 이 서버의 도구는 /db write 로 받은 승인이 살아 있는 동안(1시간)만 훅이 통과시킨다.
+# 쓰기 권한 계정(DB_RW_USER)은 필요한 테이블에만 최소 권한으로 만든다.
+kind: source
+name: app-db
+type: postgres
+host: ${DB_HOST}
+port: ${DB_PORT}
+database: ${DB_NAME}
+user: ${DB_RW_USER}
+password: ${DB_RW_PASSWORD}
+---
+kind: tool
+name: execute_sql
+type: postgres-execute-sql
+source: app-db
+description: 쓰기 권한 계정으로 SQL 을 실행한다. /db write 승인이 살아 있을 때만 쓸 수 있고, 호출마다 사용자 확인을 받는다.

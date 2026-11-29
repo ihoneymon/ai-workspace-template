@@ -6,6 +6,7 @@
  */
 
 import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { resolve, relative, dirname } from 'node:path';
 
 // ============================================================================
@@ -19,7 +20,7 @@ export const WRITE_ALLOW_PATTERNS = [
   /^projects\/[^/]+\/worktrees\//,
   /^projects\/[^/]+\/[^/]+\/worktrees\//,
   // CC 워크스페이스 파일 (문서, 설정, 스킬 등)
-  /^\.claude\//,
+  /^\.claude\/(?!state\/|scripts\/db-)/, // 보호 경로(PROTECTED_CC_PATH)는 제외
   /^wiki\//,
   /^ontology\//,
   /^context\//,
@@ -33,6 +34,47 @@ export const WRITE_ALLOW_PATTERNS = [
   /^\.gitignore$/,
   /^\.mcp\.json$/,
 ];
+
+// ============================================================================
+// DB 쓰기 승인 (/db write)
+// ============================================================================
+
+/** 승인 기록 파일 (CC_ROOT 기준). .gitignore 대상이며 Edit/Write 로 직접 만들 수 없다 */
+export const DB_WRITE_GRANT_FILE = '.claude/state/db-write-grant.json';
+
+/** 승인 유지 시간: 1시간 */
+export const DB_WRITE_TTL_MS = 60 * 60 * 1000;
+
+/** 쓰기 MCP 서버의 도구 이름 접두사 (.mcp.json 의 서버 이름 db-write) */
+export const DB_WRITE_TOOL_PREFIX = 'mcp__db-write__';
+
+/**
+ * 에이전트가 직접 수정할 수 없는 워크스페이스 경로 (CC_ROOT 기준)
+ * - .claude/state/      : DB 쓰기 승인 기록
+ * - .claude/scripts/db-*: 키체인에서 DB 접속 정보를 읽는 래퍼. 고치면 비밀번호를 빼낼 수 있다
+ */
+export const PROTECTED_CC_PATH = /^\.claude\/(state\/|scripts\/db-)/;
+
+/**
+ * 키체인 비밀 값을 꺼내는 명령 — 에이전트에게는 항상 deny.
+ * DB 래퍼(db-mcp.sh)는 MCP 서버 시작 과정에서 실행되므로 이 규칙과 무관하다.
+ */
+export const KEYCHAIN_SECRET_COMMAND =
+  /(^|[\s;|&(`'"\/])security\s+(-\S+\s+)*(find-(generic|internet)-password|dump-keychain|export)\b/;
+
+/** 승인 기록을 만들거나 건드리는 명령 — 허용 목록과 무관하게 사용자 확인을 받는다 */
+export const DB_WRITE_GRANT_COMMAND = /db-write-grant\.mjs\s+grant\b|\.claude\/state\b/;
+
+/** 살아 있는 승인 기록을 돌려준다. 없거나 만료됐으면 null */
+export function activeDbWriteGrant(ccRoot, now = Date.now()) {
+  try {
+    const grant = JSON.parse(readFileSync(resolve(ccRoot, DB_WRITE_GRANT_FILE), 'utf-8'));
+    const expiresAt = Date.parse(grant.expiresAt);
+    return Number.isFinite(expiresAt) && now < expiresAt ? grant : null;
+  } catch {
+    return null;
+  }
+}
 
 // ============================================================================
 // 보호 브랜치
@@ -61,7 +103,7 @@ export const SECRET_PATH = new RegExp([
   String.raw`(^|[\s/'"=])\.env(\.[\w.-]+)?(\s|$|['"])`,
   String.raw`\.(pem|key|p12|pfx|jks|keystore)(\s|$|['"])`,
   String.raw`\bid_(rsa|ecdsa|ed25519|dsa)\b`,
-  String.raw`\bcredentials\b`,
+  String.raw`(^|[\s/'"=])credentials(\.(json|ya?ml|toml|csv))?(\s|$|['"])`,
 ].join('|'));
 
 /** 자동 허용 패턴 — 경로 검증 없이 어디서든 허용. 읽기 명령 + 비파괴적 쓰기(PR/이슈 생성, git pull) */

@@ -11,3 +11,6 @@ projects/*
 worktrees/
 .lens/
 .slack-digest/
+
+# DB 쓰기 승인 기록 (/db write)
+.claude/state/
