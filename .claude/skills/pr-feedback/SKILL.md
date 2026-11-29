@@ -10,7 +10,7 @@ allowed-tools:
   - Edit
   - Write
   - AskUserQuestion
-  - Skill
+  - "Skill(commit)"
   - "Bash(git log *)"
   - "Bash(git diff *)"
   - "Bash(git show *)"
@@ -28,7 +28,9 @@ allowed-tools:
   - "Bash(gh api repos/*/pulls/*/comments/*/replies *)"
   - "Bash(GH_HOST=* gh api graphql *)"
   - "Bash(GH_HOST=* gh api repos/*/pulls/*/comments/*/replies *)"
-  - "Bash(GH_HOST=* gh pr *)"
+  - "Bash(GH_HOST=* gh pr view *)"
+  - "Bash(GH_HOST=* gh pr diff *)"
+  - "Bash(GH_HOST=* gh pr comment *)"
   - "Bash(GH_HOST=* gh repo view *)"
   - "Bash((cd *)"
   - "Bash(mkdir -p *)"
@@ -76,20 +78,45 @@ query($owner:String!,$repo:String!,$number:Int!){
 }'
 ```
 
-**잘림 방지**: 어느 `pageInfo.hasNextPage`가 `true`면 `endCursor`를 `after` 인자로 넘겨 이어서 조회한다. 이어 조회하지 못했으면 평가를 진행하되 4절 보고서 맨 위에 "일부 미수집: <연결 이름>"을 명시한다. 수집이 끝났다고 가정하고 판정하지 않는다.
+**잘림 방지**: 어느 `pageInfo.hasNextPage`가 `true`면 그 연결만 따로 이어 받는다. 위 쿼리를 다시 돌리면 다른 연결의 첫 페이지까지 다시 받으므로 쓰지 않는다.
+
+- `reviews`, `reviewThreads`, `comments`(PR 일반 코멘트): 연결 하나만 담은 쿼리에 `$after`를 넘긴다. 예는 스레드이고, 다른 연결은 이름과 필드만 바꾼다.
+  ```bash
+  gh api graphql -F owner={owner} -F repo={repo} -F number={번호} -f after={endCursor} -f query='
+  query($owner:String!,$repo:String!,$number:Int!,$after:String){
+    repository(owner:$owner,name:$repo){ pullRequest(number:$number){
+      reviewThreads(first:100, after:$after){ pageInfo{ hasNextPage endCursor } nodes{
+        id isResolved isOutdated path line
+        comments(first:20){ pageInfo{ hasNextPage endCursor } nodes{ id databaseId body author{login __typename} createdAt } }
+      } }
+    } }
+  }'
+  ```
+- 스레드 안 `comments`: 그 스레드의 `id`로 다시 조회한다.
+  ```bash
+  gh api graphql -f id={스레드 id} -f after={endCursor} -f query='
+  query($id:ID!,$after:String){
+    node(id:$id){ ... on PullRequestReviewThread {
+      comments(first:100, after:$after){ pageInfo{ hasNextPage endCursor } nodes{ id databaseId body author{login __typename} createdAt } }
+    } }
+  }'
+  ```
+- `hasNextPage`가 `false`가 될 때까지 반복한다. 실패해서 다 받지 못했으면 평가는 진행하되 4절 보고서 맨 위에 "일부 미수집: <연결 이름>"을 쓴다. 수집이 끝났다고 가정하고 판정하지 않는다.
 
 ### 출처 분류
 
-| 출처 | 판단 기준 |
-|------|-----------|
-| 협업자 | `author.__typename == "User"`이고 PR 작성자가 아님 |
-| AI 리뷰 | `__typename == "Bot"`, 또는 login에 `[bot]`, `copilot`, `coderabbit`, `codex`, `gemini` 등이 포함 |
-| `/pr-review` | 본문에 `/pr-review` 생성 표시가 있음 |
-| 작성자 답글 | PR 작성자가 쓴 코멘트. 평가 대상이 아니라 스레드 맥락으로만 쓴다 |
+위에서부터 차례로 판단하고, 처음 맞는 출처로 정한다. 자기 PR에 `/pr-review` 결과를 올리면 게시자가 곧 PR 작성자이므로, `/pr-review` 판별을 작성자 판별보다 먼저 한다.
+
+| 순서 | 출처 | 판단 기준 |
+|------|------|-----------|
+| 1 | `/pr-review` | 본문에 고정 표시 `<!-- generated-by: /pr-review -->`가 있음. 작성자가 누구든 평가 대상 |
+| 2 | 작성자 답글 | PR 작성자가 쓴 코멘트. 평가 대상이 아니라 스레드 맥락으로만 쓴다 |
+| 3 | AI 리뷰 | `__typename == "Bot"`, 또는 login에 `[bot]`, `copilot`, `coderabbit`, `codex`, `gemini` 등이 포함 |
+| 4 | 협업자 | `author.__typename == "User"`이고 위에 해당하지 않음 |
 
 ### 평가 대상 정리
 
-- **제외**: resolve된 스레드, 승인만 있고 본문이 없는 리뷰, 작성자 본인 코멘트, 단순 감사·확인 코멘트.
+- **제외**: resolve된 스레드, 승인만 있고 본문이 없는 리뷰, 작성자 답글(위 2번), 단순 감사·확인 코멘트.
 - **outdated 스레드**: 바로 버리지 않는다. 현재 코드에서 같은 문제가 아직 있는지 확인해 "이미 반영됨" 또는 평가 대상으로 나눈다.
 - 한 스레드의 대화는 하나의 항목으로 묶는다. 작성자가 이미 반론을 달았으면 그 내용도 함께 본다.
 - 같은 문제를 여러 리뷰어가 지적했으면 하나로 합치고 리뷰어를 모두 남긴다.
@@ -162,10 +189,13 @@ query($owner:String!,$repo:String!,$number:Int!){
 초안 전체를 보여 주고 AskUserQuestion으로 "답글 게시" / "게시하지 않음"을 묻는다. 게시는 스레드 첫 코멘트의 `databaseId`로 한다.
 
 ```bash
-gh api repos/{owner}/{repo}/pulls/{번호}/comments/{databaseId}/replies -f body="<답글>"
+gh api repos/{owner}/{repo}/pulls/{번호}/comments/{databaseId}/replies -f body='<답글>'
 ```
 
-일반 코멘트(스레드가 아닌 것)는 `gh pr comment <번호> --body "<답글>"`로 한 번에 묶어 답한다.
+일반 코멘트(스레드가 아닌 것)는 `gh pr comment <번호> --body '<답글>'`로 한 번에 묶어 답한다.
+
+- 답글은 **작은따옴표로 감싸고**, 답글 속 작은따옴표는 `'\''`로 바꾼다. 리뷰를 인용한 답글에는 `$(...)`나 백틱이 섞일 수 있는데, 큰따옴표로 감싸면 셸이 그 부분을 실행한다.
+- 파일을 첨부하는 옵션(`--body-file`, `-F body=@파일`)은 안전장치가 막으므로 쓰지 않는다.
 
 ## 7. 자가학습 제안
 

@@ -140,7 +140,7 @@ ai-workspace/
 │   ├── settings.json      ← Claude Code 권한/훅 설정 (Zero Trust)
 │   ├── config.json        ← 이슈키 패턴, 프로젝트 타입, 타임아웃
 │   ├── rules/             ← 행동 규칙 (자동 로드)
-│   ├── hooks/             ← 안전장치 (Node.js 기반)
+│   ├── hooks/             ← 안전장치 (Node.js 기반). 고친 뒤 `node --test .claude/hooks/tests/` 로 확인
 │   ├── mcp/db/            ← mcp-toolbox 설정 ({postgres,mysql}-{read,write}.yaml)
 │   ├── scripts/           ← 스킬이 호출하는 스크립트 (DB 쓰기 승인, 키체인 래퍼 등)
 │   ├── agents/            ← 서브에이전트 정의
