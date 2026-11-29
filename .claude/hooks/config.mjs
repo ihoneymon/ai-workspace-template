@@ -50,10 +50,24 @@ export const ENV_PREFIX = /^(env\s+)?([a-zA-Z_][a-zA-Z_0-9]*=[^\s]*\s+)+/;
 /** 쉘 메타문자 — 있으면 복합 명령이므로 단순 파싱 불가 */
 export const DANGEROUS_SHELL_CHARS = /[;&|`$()<>\n\r\t\0\\]/;
 
+/** 명령 치환·프로세스 치환·변수 확장 — 실제로 무엇이 실행되거나 어떤 경로가 될지 정적으로 알 수 없다 */
+export const SUBSTITUTION = /`|\$|<\(|>\(/;
+
+/** 비밀 정보 경로 — 내용이 에이전트 맥락으로 들어가면 안 된다 */
+export const SECRET_PATH = new RegExp([
+  String.raw`(^|[\s/'"=])\.(ssh|aws|gnupg|kube|docker)(/|\s|$|['"])`,
+  String.raw`(^|[\s/'"=])\.config/gh(/|\s|$|['"])`,
+  String.raw`(^|[\s/'"=])\.(netrc|npmrc|pypirc|git-credentials)(\s|$|['"])`,
+  String.raw`(^|[\s/'"=])\.env(\.[\w.-]+)?(\s|$|['"])`,
+  String.raw`\.(pem|key|p12|pfx|jks|keystore)(\s|$|['"])`,
+  String.raw`\bid_(rsa|ecdsa|ed25519|dsa)\b`,
+  String.raw`\bcredentials\b`,
+].join('|'));
+
 /** 자동 허용 패턴 — 경로 검증 없이 어디서든 허용. 읽기 명령 + 비파괴적 쓰기(PR/이슈 생성, git pull) */
 export const SAFE_COMMANDS = [
   /^git\s+(-C\s+\S+\s+)?(status|diff|log|branch|show|fetch|rev-parse|show-ref|remote|ls-files|ls-tree|cat-file|describe|tag\s+-l|symbolic-ref|config\s+--get|stash\s+list|pull)\b/,
-  /^(ls|cat|head|tail|wc|test|find|grep|sort|diff|pwd|which|command|basename|dirname|realpath|date|file|uuidgen|stat|du|df|id|whoami|printenv|lsof|ps)\b/,
+  /^(ls|cat|head|tail|wc|test|find|grep|sort|diff|pwd|which|command|basename|dirname|realpath|date|file|uuidgen|stat|du|df|id|whoami|lsof|ps)\b/,
   /^sed\s+(?!-i\b)/,
   /^(awk|tr|cut|jq|diffstat|md5|uniq|column)\b/,
   /^cd\s/,
@@ -81,7 +95,7 @@ export const BUILD_TEST = [
   /^ruff\s/,
 ];
 
-/** Git 쓰기 (위험하지 않은 것만, push 포함 — 보호 브랜치는 branch-guard에서 deny) */
+/** Git 쓰기 (위험하지 않은 것만, push 포함 — 보호 브랜치로의 commit/merge/push는 branch-guard에서 deny) */
 export const GIT_WRITE = [
   /^git\s+(-C\s+\S+\s+)?(add|commit|push|checkout|switch|stash|merge|rebase|cherry-pick|reset(?!\s+--hard)|worktree|restore|tag(?!\s+-l))\b/,
 ];
@@ -163,6 +177,38 @@ export function resolveExecDir(cmd, cwd) {
   return cwd;
 }
 
+/** 분리된 개별 명령에 남은 명령 연결 문자(; | & 개행). FD 리다이렉트(2>&1)는 제외 */
+export function hasCommandSeparator(cmd) {
+  return /[;|&\n\r]/.test(cmd.replace(/\d*>&\d+/g, ''));
+}
+
+/** 비밀 경로를 건드리는 Bash 명령이면 true. 단, 워크트리로 환경 파일을 복사하는 cp/rsync는 제외 */
+export function touchesSecret(cmd, cwd, ccRoot) {
+  if (!SECRET_PATH.test(cmd)) return false;
+  const effective = stripEnvPrefix(cmd.trim());
+  if (/^(cp|rsync)\b/.test(effective) && !hasCommandSeparator(effective) && !SUBSTITUTION.test(effective)) {
+    const args = effective.split(/\s+/).slice(1).filter(a => !a.startsWith('-'));
+    const dest = args.length > 1 ? resolve(resolveExecDir(cmd, cwd), args[args.length - 1]) : null;
+    if (dest && isInsideCC(dest, ccRoot) && /(^|\/)worktrees\//.test(relative(ccRoot, dest))) return false;
+  }
+  return true;
+}
+
+/** 파일 쓰기 명령이 바꾸는 모든 경로가 허용 경로인지. rm/mv/touch/mkdir/chmod/tee는 모든 인자, cp/ln/rsync는 마지막 인자 */
+export function fileWriteTargetsAllowed(cmd, execDir, ccRoot) {
+  const parts = stripEnvPrefix(cmd.trim()).split(/\s+/);
+  let args = parts.slice(1).filter(a => !a.startsWith('-'));
+  if (parts[0] === 'chmod') args = args.slice(1);
+  if (['cp', 'ln', 'rsync'].includes(parts[0])) args = args.slice(-1);
+  return args.length > 0 && args.every(a => isWriteAllowed(resolve(execDir, a), ccRoot));
+}
+
+/** git 전역 옵션(-C path, -c k=v, --no-pager 등)을 건너뛴 뒤의 하위 명령과 그 뒤 인자 */
+export function gitSubcommand(cmd) {
+  const m = stripEnvPrefix(cmd.trim()).match(/^git((?:\s+-[cC]\s+\S+|\s+--[\w-]+(?:=\S+)?)*)\s+([\w-]+)(.*)$/);
+  return m ? { name: m[2], rest: m[3].trim() } : null;
+}
+
 /** 서브셸 (cd path && cmd1 && cmd2) → [cmd1, cmd2] */
 export function extractInnerCommands(cmd) {
   const m = cmd.match(/^\(cd\s+\S+\s+&&\s+(.+)\)\s*$/);
@@ -178,10 +224,10 @@ export function extractChainedCommands(cmd) {
   return cmd.split(/\s*&&\s*/).map(c => c.trim()).filter(c => c.length > 0);
 }
 
-/** for/while 루프 body 추출: for ...; do cmd1 && cmd2; done → [cmd1, cmd2] */
+/** for 루프 body 추출: for ...; do cmd1 && cmd2; done → [cmd1, cmd2]
+ *  while 은 조건부 자체가 명령이라 body 만 보고 판단할 수 없으므로 다루지 않는다 */
 export function extractLoopBody(cmd) {
-  // for ...; do ... done 또는 while ...; do ... done
-  const m = cmd.match(/^(?:for|while)\s+.*;\s*do\s+(.+?);\s*done/);
+  const m = cmd.match(/^for\s+[^;]*;\s*do\s+(.+?);\s*done\s*$/);
   if (!m) return null;
   // body 내의 && 구분 명령 추출 ([ -f ... ] 조건문은 안전하므로 제거)
   return m[1].split(/\s*&&\s*/)
@@ -246,6 +292,18 @@ export function allow(reason) {
     hookSpecificOutput: {
       hookEventName: 'PreToolUse',
       permissionDecision: 'allow',
+      permissionDecisionReason: reason,
+    },
+  }));
+  process.exit(0);
+}
+
+/** PreToolUse ask — settings.allow에 걸리더라도 사용자 확인을 받게 한다 */
+export function ask(reason) {
+  console.log(JSON.stringify({
+    hookSpecificOutput: {
+      hookEventName: 'PreToolUse',
+      permissionDecision: 'ask',
       permissionDecisionReason: reason,
     },
   }));

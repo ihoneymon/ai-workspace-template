@@ -15,7 +15,7 @@ import {
   stripEnvPrefix, matchesAny, resolveExecDir, extractInnerCommands,
   extractChainedCommands, extractLoopBody, hasWriteOutput, extractWriteTarget,
   SAFE_COMMANDS, BUILD_TEST, GIT_WRITE, FILE_WRITE, DANGEROUS, DENY_PATTERNS,
-  DANGEROUS_SHELL_CHARS,
+  DANGEROUS_SHELL_CHARS, SUBSTITUTION, hasCommandSeparator, touchesSecret, fileWriteTargetsAllowed,
   permAllow, permPassThrough,
 } from './config.mjs';
 
@@ -30,9 +30,25 @@ function decideBash(cmd, cwd, ccRoot) {
     return;
   }
 
+  // --- 명령 치환·변수 확장 → pass-through (안에서 무엇이 실행될지 알 수 없다) ---
+  if (SUBSTITUTION.test(trimmed)) {
+    permPassThrough();
+    return;
+  }
+
+  // --- 비밀 정보 경로 → pass-through ---
+  if (touchesSecret(trimmed, cwd, ccRoot)) {
+    permPassThrough();
+    return;
+  }
+
   // --- 서브셸 (cd path && ...) ---
   const innerCmds = extractInnerCommands(trimmed);
   if (innerCmds) {
+    if (innerCmds.some(c => hasCommandSeparator(c))) {
+      permPassThrough();
+      return;
+    }
     if (innerCmds.some(c => matchesAny(c, DENY_PATTERNS))) {
       permPassThrough();
       return;
@@ -68,7 +84,10 @@ function decideBash(cmd, cwd, ccRoot) {
         permAllow('읽기 전용 명령 (서브셸)');
         return;
       }
-      if (isWriteAllowed(execDir, ccRoot)) {
+      const fileWritesAllowed = innerCmds
+        .filter(c => FILE_WRITE.test(stripEnvPrefix(c.trim())))
+        .every(c => fileWriteTargetsAllowed(c, execDir, ccRoot));
+      if (isWriteAllowed(execDir, ccRoot) && fileWritesAllowed) {
         permAllow('허용 경로 내 명령 (서브셸)');
         return;
       }
@@ -80,6 +99,10 @@ function decideBash(cmd, cwd, ccRoot) {
   // --- && 체인 (괄호 없음) → 각 명령 개별 검증 ---
   const chainedCmds = extractChainedCommands(trimmed);
   if (chainedCmds) {
+    if (chainedCmds.some(c => hasCommandSeparator(c))) {
+      permPassThrough();
+      return;
+    }
     if (chainedCmds.some(c => matchesAny(c, DENY_PATTERNS))) {
       permPassThrough();
       return;
@@ -99,12 +122,7 @@ function decideBash(cmd, cwd, ccRoot) {
         const cmdExecDir = resolveExecDir(c, cwd);
         if (matchesAny(c, GIT_WRITE)) return isWriteAllowed(cmdExecDir, ccRoot);
         if (matchesAny(c, BUILD_TEST)) return isWriteAllowed(cmdExecDir, ccRoot);
-        if (FILE_WRITE.test(s)) {
-          const parts = s.split(/\s+/);
-          const args = parts.slice(1).filter(a => !a.startsWith('-') && !a.includes('$'));
-          const target = args.length > 0 ? args[args.length - 1] : null;
-          return target ? isWriteAllowed(resolve(cmdExecDir, target), ccRoot) : false;
-        }
+        if (FILE_WRITE.test(s)) return fileWriteTargetsAllowed(c, cmdExecDir, ccRoot);
         if (hasWriteOutput(c)) {
           const target = extractWriteTarget(c);
           return target ? isWriteAllowed(resolve(cmdExecDir, target), ccRoot) : false;
@@ -123,7 +141,8 @@ function decideBash(cmd, cwd, ccRoot) {
   // --- 리다이렉트/파이프 쓰기 (단일 명령) ---
   if (hasWriteOutput(trimmed)) {
     const target = extractWriteTarget(trimmed);
-    if (target) {
+    const withoutTee = trimmed.replace(/\|\s*tee\s+(-a\s+)?\S+\s*$/, '');
+    if (target && !hasCommandSeparator(withoutTee)) {
       const abs = resolve(execDir, target);
       if (isWriteAllowed(abs, ccRoot)) {
         permAllow('리다이렉트/파이프 쓰기 (허용 경로 내부)');
@@ -134,9 +153,13 @@ function decideBash(cmd, cwd, ccRoot) {
     return;
   }
 
-  // --- for/while 루프 → body 명령을 개별 검증 ---
+  // --- for 루프 → body 명령을 개별 검증 ---
   const loopBody = extractLoopBody(trimmed);
   if (loopBody) {
+    if (loopBody.some(c => hasCommandSeparator(c))) {
+      permPassThrough();
+      return;
+    }
     if (loopBody.some(c => matchesAny(c, DENY_PATTERNS))) {
       permPassThrough();
       return;
@@ -147,16 +170,10 @@ function decideBash(cmd, cwd, ccRoot) {
       return matchesAny(c, knownPatterns) || FILE_WRITE.test(s);
     });
     if (allKnown) {
-      const writeTargets = loopBody
+      const fileWritesAllowed = loopBody
         .filter(c => FILE_WRITE.test(stripEnvPrefix(c.trim())))
-        .map(c => {
-          const parts = stripEnvPrefix(c.trim()).split(/\s+/);
-          const args = parts.slice(1).filter(a => !a.startsWith('-') && !a.includes('$'));
-          return args.length > 0 ? args[args.length - 1] : null;
-        })
-        .filter(Boolean);
-      const hasFileWrite = loopBody.some(c => FILE_WRITE.test(stripEnvPrefix(c.trim())));
-      if ((!hasFileWrite && writeTargets.length === 0) || (writeTargets.length > 0 && writeTargets.every(t => isWriteAllowed(resolve(execDir, t), ccRoot)))) {
+        .every(c => fileWriteTargetsAllowed(c, execDir, ccRoot));
+      if (fileWritesAllowed) {
         permAllow('루프 내 알려진 명령 (허용 경로)');
         return;
       }
@@ -201,16 +218,9 @@ function decideBash(cmd, cwd, ccRoot) {
 
   // 파일 쓰기 → 대상 경로가 허용 경로면 allow
   if (FILE_WRITE.test(effective)) {
-    const parts = effective.split(/\s+/);
-    const args = parts.slice(1).filter(a => !a.startsWith('-'));
-    const target = args.length > 0 ? args[args.length - 1] : null;
-
-    if (target) {
-      const abs = resolve(execDir, target);
-      if (isWriteAllowed(abs, ccRoot)) {
-        permAllow('파일 명령 (허용 경로 내부)');
-        return;
-      }
+    if (fileWriteTargetsAllowed(effective, execDir, ccRoot)) {
+      permAllow('파일 명령 (허용 경로 내부)');
+      return;
     }
     permPassThrough();
     return;
