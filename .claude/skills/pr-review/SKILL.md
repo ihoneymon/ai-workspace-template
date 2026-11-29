@@ -166,7 +166,7 @@ LENS: <correctness|design|test|performance>   # code-reviewer 만
 
 ## 확인이 필요한 질문 (QUESTION)
 ## PR 본문 점검
-위험도·책임 칸이 채워졌는지, 본문과 변경이 일치하는지
+위험도·책임 칸이 채워졌는지, 본문과 변경이 일치하는지 (PR이 아직 없는 로컬 모드에서는 "PR 생성 전이라 점검 대상 아님"으로 쓰고 위험도·책임 점검을 건너뛴다)
 ## 기존 문제 (PRE-EXISTING)
 ## 기각된 지적   # 딥 모드만, 사유 포함
 ```
@@ -175,7 +175,9 @@ LENS: <correctness|design|test|performance>   # code-reviewer 만
 
 ## 6. 후속
 
-보고 후 AskUserQuestion으로 묻는다.
+**PR 번호가 없는 로컬 브랜치 모드(PR 생성 전)에서는 이 절의 질문을 하지 않는다.** 게시할 대상이 없고, `/pull-request`가 호출한 경우 그쪽이 곧바로 같은 취지의 질문을 하기 때문이다. 보고서 경로만 알리고 끝낸다.
+
+PR 번호가 있을 때만 보고 후 AskUserQuestion으로 묻는다.
 
 - "PR에 요약 코멘트로 게시" — PR 번호가 있을 때만. 게시할 본문을 먼저 보여 준 뒤 `gh pr comment <번호> --body "<본문>"`. 본문 끝에 `/pr-review` 로 생성했다고 밝힌다.
 - "게시하지 않음" — 로컬 보고서 경로만 안내한다.

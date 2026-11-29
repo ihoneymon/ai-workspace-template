@@ -116,7 +116,7 @@ export const SAFE_COMMANDS = [
   /^echo\s/,
   /^gh\s+(pr|issue|run|repo)\s+(view|list|checks|diff|status|create|edit|comment)\b/,
   /^gh\s+auth\s+status\b/,
-  /^gh\s+api\s+(?!.*(-X\s+(POST|PUT|DELETE|PATCH)|--method\s+(POST|PUT|DELETE|PATCH)))/,
+  /^gh\s+api\s+(?!.*(-X\s*(POST|PUT|DELETE|PATCH)|--method[\s=]\s*(POST|PUT|DELETE|PATCH)|mergePullRequest|enablePullRequestAutoMerge))/i,
 ];
 
 /** 빌드/테스트 */
@@ -149,7 +149,9 @@ export const FILE_WRITE = /^(mkdir|cp|mv|rm|touch|chmod|ln|rsync|tee)\b/;
 const DENY_KEYWORDS = [
   /gh\s+pr\s+(merge|close|reopen|review)/,
   /gh\s+issue\s+(close|reopen)/,
-  /gh\s+api\s+.*(-X\s+(POST|PUT|DELETE|PATCH)|--method\s+(POST|PUT|DELETE|PATCH))/,
+  /gh\s+api\s+.*(-X\s*(POST|PUT|DELETE|PATCH)|--method[\s=]\s*(POST|PUT|DELETE|PATCH))/i,
+  // 메서드를 생략해도 머지가 되는 GraphQL 뮤테이션과 REST 머지 경로
+  /gh\s+api\s+.*(mergePullRequest|enablePullRequestAutoMerge|\/pulls\/[^\s/]+\/merge)/i,
 ];
 
 /** 금지 패턴 → 단순 명령 매칭 (^ 앵커 추가). DENY_KEYWORDS에서 자동 생성 */

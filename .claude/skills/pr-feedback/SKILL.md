@@ -23,8 +23,13 @@ allowed-tools:
   - "Bash(gh pr diff *)"
   - "Bash(gh pr comment *)"
   - "Bash(gh repo view *)"
-  - "Bash(gh api *)"
-  - "Bash(GH_HOST=* gh *)"
+  # 조회(GraphQL)와 스레드 답글만 허용. 임의의 gh api 호출은 허용하지 않는다
+  - "Bash(gh api graphql *)"
+  - "Bash(gh api repos/*/pulls/*/comments/*/replies *)"
+  - "Bash(GH_HOST=* gh api graphql *)"
+  - "Bash(GH_HOST=* gh api repos/*/pulls/*/comments/*/replies *)"
+  - "Bash(GH_HOST=* gh pr *)"
+  - "Bash(GH_HOST=* gh repo view *)"
   - "Bash((cd *)"
   - "Bash(mkdir -p *)"
 ---
@@ -60,16 +65,18 @@ gh api graphql -F owner={owner} -F repo={repo} -F number={번호} -f query='
 query($owner:String!,$repo:String!,$number:Int!){
   repository(owner:$owner,name:$repo){
     pullRequest(number:$number){
-      reviews(first:50){ nodes{ id state body author{login __typename} submittedAt } }
-      reviewThreads(first:100){ nodes{
+      reviews(first:50){ pageInfo{ hasNextPage endCursor } nodes{ id state body author{login __typename} submittedAt } }
+      reviewThreads(first:100){ pageInfo{ hasNextPage endCursor } nodes{
         id isResolved isOutdated path line
-        comments(first:20){ nodes{ id databaseId body author{login __typename} createdAt } }
+        comments(first:20){ pageInfo{ hasNextPage endCursor } nodes{ id databaseId body author{login __typename} createdAt } }
       } }
-      comments(first:100){ nodes{ id body author{login __typename} createdAt } }
+      comments(first:100){ pageInfo{ hasNextPage endCursor } nodes{ id body author{login __typename} createdAt } }
     }
   }
 }'
 ```
+
+**잘림 방지**: 어느 `pageInfo.hasNextPage`가 `true`면 `endCursor`를 `after` 인자로 넘겨 이어서 조회한다. 이어 조회하지 못했으면 평가를 진행하되 4절 보고서 맨 위에 "일부 미수집: <연결 이름>"을 명시한다. 수집이 끝났다고 가정하고 판정하지 않는다.
 
 ### 출처 분류
 
