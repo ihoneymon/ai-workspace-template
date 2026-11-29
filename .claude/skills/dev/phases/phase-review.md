@@ -13,7 +13,7 @@ QA/ZT 에이전트 호출 전에 기계적 검증을 통과시킨다. 실패하�
 ### 0-1. Lint
 
 리뷰 전에 lint를 실행하여 포맷팅을 확정한다. 리뷰 대상 diff에 최종 포맷팅이 반영되어, phase-complete의 commit에서 lint가 추가 변경을 만드는 것을 방지한다.
-- 프로젝트 타입에 따른 lint 명령: kotlin-gradle → `./gradlew ktlintFormat`, node → lockfile/runtime 감지 후 `bun run lint --fix`, `pnpm run lint --fix`, `yarn lint --fix`, `npm run lint -- --fix` 중 하나, python → `ruff format .`
+- 프로젝트 타입에 따른 lint 명령: java-gradle → `spotlessApply` 태스크가 있을 때만 `./gradlew spotlessApply`, kotlin-gradle → `ktlintFormat` 태스크가 있으면 `./gradlew ktlintFormat`, 없고 `spotlessApply` 가 있으면 그것을 실행 (태스크 유무는 `./gradlew tasks --all` 로 확인, 둘 다 없으면 건너뜀), node → lockfile/runtime 감지 후 `bun run lint --fix`, `pnpm run lint --fix`, `yarn lint --fix`, `npm run lint -- --fix` 중 하나, python → `ruff format .`
 - lint 변경이 있으면 `${GIT_PREFIX} add -A`로 스테이징에 포함한다.
 - lint 실패(auto-fix 불가 에러)는 무시하고 다음 단계로 진행한다.
 

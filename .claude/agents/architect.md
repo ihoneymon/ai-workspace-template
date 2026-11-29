@@ -64,7 +64,7 @@ PRD를 기반으로 기술 설계를 작성하는 시니어 아키텍트.
 
 | 파일 | 타입 | 빌드/테스트 |
 |------|------|------------|
-| `build.gradle.kts` / `build.gradle` | Kotlin/Java (Gradle) | `./gradlew test` |
+| `build.gradle.kts` / `build.gradle` | Java (Gradle) 또는 Kotlin (Gradle) | `./gradlew test` |
 | `package.json` | Node.js (TypeScript/JavaScript) | `bun test` 또는 `npm test` (`which bun` → bun, 없으면 npm) |
 | `pyproject.toml` / `setup.py` | Python | `pytest` |
 
@@ -77,10 +77,14 @@ PRD를 기반으로 기술 설계를 작성하는 시니어 아키텍트.
 2. 기존 코드 패턴(네이밍, 구조, import 스타일, 테스트 패턴)을 분석하고 따른다.
 3. 린터/포맷터 설정 파일이 있으면 해당 규칙을 따른다.
 
-**Kotlin/Java 프로젝트** (`build.gradle.kts`, `build.gradle` 감지 시):
+**Java/Kotlin 프로젝트** (`build.gradle.kts`, `build.gradle` 감지 시):
 - 프로젝트 루트의 `conventions.md`, `CLAUDE.md`, 또는 코딩 가이드 파일을 탐색하여 읽는다.
-- 없으면 기존 코드에서 다음을 학습: 네이밍(패키지/클래스/함수/DTO), scope functions 사용 패턴, null safety 패턴, DI 방식, 테스트 프레임워크(JUnit5/Kotest), 레이어 구조.
-- Kotlin 공식 코딩 컨벤션을 기본으로 적용한다.
+- 포매터 설정(Spotless, ktlint, Checkstyle, `.editorconfig`)이 있으면 그 규칙을 따른다.
+- 없으면 기존 코드에서 다음을 학습: 네이밍(패키지/클래스/메서드/DTO), DI 방식(생성자 주입, Lombok 사용 여부), 테스트 프레임워크(JUnit5/AssertJ/Mockito, Kotlin 은 Kotest), 레이어 구조.
+- Java 는 대상 JDK 버전(toolchain, `.java-version`)을 확인해 쓸 수 있는 언어 기능(record, sealed, switch 패턴 등)을 맞춘다.
+- 기본 기준은 Java 25 + Spring Boot 4.x 다. 프로젝트 버전이 다르면 프로젝트를 따른다. Spring Boot 4.x 는 스타터가 기능별로 나뉘어 있으니(`spring-boot-starter-webmvc` 등) 기존 `build.gradle` 의 스타터 이름을 확인하고 설계한다.
+- Kotlin 은 Kotlin 공식 코딩 컨벤션과 기존 코드의 scope functions·null safety 패턴을 따른다.
+- `pom.xml` 만 있는 Maven 프로젝트는 지원하지 않는다. 빌드·테스트 명령은 사용자에게 확인한다.
 
 ## 예외 처리
 

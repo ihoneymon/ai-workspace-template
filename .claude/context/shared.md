@@ -8,7 +8,7 @@
 ## 팀
 
 - **팀명**: (예: My Team)
-- **주요 언어**: (예: Kotlin, TypeScript)
+- **주요 언어**: (예: Java, Kotlin, TypeScript)
 - **커뮤니케이션 언어**: 한국어
 
 ---
@@ -16,10 +16,10 @@
 ## 기술 스택
 
 ### 백엔드
-- **언어/프레임워크**: (예: Kotlin + Spring Boot 3.x)
-- **빌드 도구**: (예: Gradle 8.x with Kotlin DSL)
+- **언어/프레임워크**: (예: Java 25 + Spring Boot 4.x, Kotlin + Spring Boot 4.x)
+- **빌드 도구**: (예: Gradle 9.x. Java 25 는 Gradle 9.1 이상이 필요하다. Maven 은 지원하지 않는다)
 - **데이터베이스**: (예: MySQL 8.0, Redis 7.x)
-- **테스트 프레임워크**: (예: JUnit 5 + Kotest)
+- **테스트 프레임워크**: (예: JUnit 5 + AssertJ + Mockito, Kotlin 은 Kotest)
 - **주요 라이브러리**: (예: Spring Data JPA, QueryDSL, Kafka)
 
 ### 프론트엔드
@@ -41,12 +41,24 @@
 - 줄 길이: 120자
 - 메서드 호출이 2단계 이상 중첩되면 지역변수로 추출
 
-### 백엔드 (Kotlin)
+### 백엔드 공통 (Java/Kotlin)
 - 패키지 구조: `com.example.{도메인}.{레이어}` (예: `com.example.order.service`)
 - 레이어 구조: Controller → Service/Facade → Repository → Domain
 - DTO 네이밍: `{동작}{대상}Request`, `{대상}Response` (예: `CreateOrderRequest`, `OrderResponse`)
 - 예외 처리: (예: `BusinessException(ErrorCode.XXX)` 패턴)
-- 테스트: 단위 테스트는 `@ExtendWith(MockitoExtension::class)`, 통합 테스트는 `@SpringBootTest`
+- 빌드: Gradle 만 지원한다 (Maven 미지원)
+- Spring Boot 4.x 스타터: 기능별로 나뉜 스타터를 쓴다 (예: `spring-boot-starter-webmvc`, 테스트는 `spring-boot-webmvc-test`). 3.x 의 `spring-boot-starter-web` 예제를 그대로 옮기지 않는다
+
+### 백엔드 (Java)
+- JDK: (예: Java 25, Gradle toolchain `JavaLanguageVersion.of(25)` 로 고정)
+- 의존성 주입: (예: `final` 필드 + Lombok `@RequiredArgsConstructor`, 필드 `@Autowired` 금지)
+- DTO: (예: `record` 사용)
+- 포매터: (예: Spotless + google-java-format, `./gradlew spotlessApply`)
+- 테스트: 단위 테스트는 `@ExtendWith(MockitoExtension.class)` + AssertJ, 통합 테스트는 `@SpringBootTest`. Given/When/Then 주석
+
+### 백엔드 (Kotlin)
+- 포매터: (예: ktlint, `./gradlew ktlintFormat`)
+- 테스트: 단위 테스트는 `@ExtendWith(MockitoExtension::class)` 또는 Kotest, 통합 테스트는 `@SpringBootTest`
 
 ### 프론트엔드 (TypeScript)
 - 컴포넌트: PascalCase, 파일명과 일치

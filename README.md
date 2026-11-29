@@ -41,7 +41,7 @@ Claude Code를 사용하는 경우 프롬프트에서:
 /setup
 ```
 
-도구 설치, GitHub 인증, 프로젝트 clone을 자동으로 수행합니다.
+도구 설치, GitHub 인증, 프로젝트 clone을 자동으로 수행하고, Gradle 프로젝트가 있으면 필요한 JDK 버전이 설치돼 있는지 확인합니다.
 
 Codex, Cursor 등 slash command를 실행하지 않는 에이전트는 `AGENTS.md`를 먼저 읽고, `.claude/skills/setup/SKILL.md`를 절차 문서로 참고해 실행 가능한 명령으로 옮겨 수행합니다.
 
@@ -169,7 +169,7 @@ ai-workspace/
 
 | 스킬 | 설명 |
 |------|------|
-| `/setup` | 초기 세팅 (도구 설치, GitHub 인증, 프로젝트 clone) |
+| `/setup` | 초기 세팅 (도구 설치, GitHub 인증, 프로젝트 clone, JDK 확인) |
 | `/sync-projects` | 레포 clone 및 최신화 |
 | `/new-domain` | 새 도메인 생성 (wiki + ontology 동시) |
 | `/domain-audit` | wiki/ontology 정합성 점검 |
